@@ -250,7 +250,7 @@ $group_context=false;
 //print_object($peerassessment);
 if($peerassessment->assignment) {
 
-  if(!$assignment_cm = get_coursemodule_from_id('assignment',$peerassessment->assignment)){//,$peerassessment->course)) {
+ if($peerassessment->assignment && !$assignment_cm = get_coursemodule_from_id('assignment',$peerassessment->assignment)){//,$peerassessment->course)) {
     die('Couldn\'t get cm for assignment');
   }
   $groupmode = groups_get_activity_groupmode($assignment_cm,$course);
