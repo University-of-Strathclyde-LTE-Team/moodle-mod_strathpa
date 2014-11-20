@@ -403,9 +403,9 @@ foreach ($lt as $column) {
                         && $peerassessment->timedue < time()
                         && !has_capability('mod/peerassessment:viewreport', $context)
                 ) {
-                    print_simple_box_start('center', '', '', 0, 'generalbox', 'intro');
+                    echo $OUTPUT->box_start('center', '', '', 0, 'generalbox', 'intro');
                     print_string('expired', 'peerassessment');
-                    print_simple_box_end();
+                    echo $OUTPUT->box_end();
                 } else {
                     if ($canrecordrating && $group) {
 			echo $OUTPUT->container_start();
