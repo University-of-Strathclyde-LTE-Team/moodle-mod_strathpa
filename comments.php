@@ -53,9 +53,10 @@ $select ="userid = {$userid} AND peerassessment={$peerassessment->id}";
 $comments = $DB->get_records_select('peerassessment_comments', $select);
 $name = "{$m->lastname}, {$m->firstname}";// ({$m->id})";
 
-$navigation = build_navigation('', $cm);
-print_header_simple(format_string($peerassessment->name), '', $navigation,
-                      '', '', true, '', navmenu($course, $cm));
+//$navigation = build_navigation('', $cm);
+//print_header_simple(format_string($peerassessment->name), '', $navigation,
+//                      '', '', true, '', navmenu($course, $cm));
+echo $OUTPUT->header();
 
 echo $OUTPUT->heading(get_string('peerassessmentreportheading', 'peerassessment', $peerassessment));
 
