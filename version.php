@@ -10,6 +10,6 @@
  */
 $plugin->version  = 2018052200;
 $plugin->requires = 2010112400;
-$plugin->maturity = MATURITY_ALPHA;
+$plugin->maturity = MATURITY_RC;
 $plugin->component = 'mod_peerassessment';
 $plugin->cron = 0;
