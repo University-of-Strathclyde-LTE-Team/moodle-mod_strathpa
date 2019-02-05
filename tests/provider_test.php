@@ -290,6 +290,54 @@ class mod_peerassessment_provider_testcase extends provider_testcase {
     }
 
     /**
+     * @group core_userlist_provider
+     * @throws coding_exception
+     * @throws dml_exception
+     */
+    public function test_delete_data_for_users() {
+        global $DB;
+        $this->resetAfterTest();
+
+        $module_context1 = context_module::instance($this->testPa->cmid);
+        $module_context2 = context_module::instance($this->testPa2->cmid);
+        $numPas = $DB->count_records('peerassessment', [
+            'course' => $this->testCourse->id
+        ]);
+        $this->assertEquals(2, $numPas);
+        list($inSql, $params) = $DB->get_in_or_equal([
+            $this->testPa->id,
+            $this->testPa2->id
+        ]);
+        $numRatings = $DB->count_records_select('peerassessment_ratings',
+            "peerassessment {$inSql}",
+            $params
+        );
+        // 5 users x 5 ratings x 2 activities
+        $this->assertEquals(50, $numRatings);
+
+        $userlist = new core_privacy\local\request\userlist($module_context1, 'mod_peerassessment');
+
+        /*
+         * Should be 5 users as they all do everything.
+         */
+        provider::get_users_in_context($userlist);
+        $numusersincontext = count($userlist->get_userids());
+        $this->assertEquals(5, $numusersincontext);
+
+        $apuserlist = \core_privacy\local\request\approved_userlist::create_from_userlist($userlist);
+        $numapusersincontext = count($apuserlist->get_userids());
+        $this->assertEquals(5, $numapusersincontext);
+
+        provider::delete_data_for_users($apuserlist);
+        // Deleted 5 user in 1 activity so 5 users x 5 ratings x 1 activities = 25
+        $numRatings = $DB->count_records_select('peerassessment_ratings',
+            "peerassessment {$inSql}",
+            $params
+        );
+        $this->assertEquals(25, $numRatings);
+    }
+
+    /**
      * This checks provider behaviour if a non PA context is passed in
      * @group invalid_contexts
      */

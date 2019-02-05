@@ -4,15 +4,18 @@ namespace mod_peerassessment\privacy;
 
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\context;
 use core_privacy\local\request\contextlist;
 use core_privacy\local\request\deletion_criteria;
 use core_privacy\local\request\helper;
+use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 
 class provider implements
     \core_privacy\local\metadata\provider,
-    \core_privacy\local\request\plugin\provider
+    \core_privacy\local\request\plugin\provider,
+    \core_privacy\local\request\core_userlist_provider
 {
 
     public static function get_metadata(collection $collection): collection
@@ -335,5 +338,82 @@ class provider implements
             ]);
         }
         $tx->allow_commit();
+    }
+
+    /**
+     * Get the list of users who have data within a context.
+     * @param userlist $userlist
+     * @return mixed
+     */
+    public static function get_users_in_context(userlist $userlist)
+    {
+        $context = $userlist->get_context();
+        if (!$context instanceof \context_module) {
+            return;
+        }
+
+        $params = [
+            'instanceid' => $context->instanceid,
+            'modulename' => 'peerassessment'
+        ];
+
+        // Raters
+        $sql = "SELECT ratedby 
+                  FROM {course_modules} cm 
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modulename
+                  JOIN {peerassessment} pa ON pa.id = cm.instance
+                  JOIN {peerassessment_ratings} par ON par.peerassessment = pa.id 
+                 WHERE cm.id = :instanceid
+        ";
+
+        $userlist->add_from_sql('ratedby', $sql, $params);
+
+        //Rated users
+        $sql = "SELECT userid 
+                  FROM {course_modules} cm 
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modulename
+                  JOIN {peerassessment} pa ON pa.id = cm.instance
+                  JOIN {peerassessment_ratings} par ON par.peerassessment = pa.id 
+                 WHERE cm.id = :instanceid
+        ";
+        $userlist->add_from_sql('userid', $sql, $params);
+
+        //Users that made a comment
+        $sql = "SELECT userid 
+                  FROM {course_modules} cm 
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modulename
+                  JOIN {peerassessment} pa ON pa.id = cm.instance
+                  JOIN {peerassessment_comments} pac ON pac.peerassessment = pa.id 
+                 WHERE cm.id = :instanceid
+        ";
+        $userlist->add_from_sql('userid', $sql, $params);
+    }
+
+    /**
+     * @param approved_userlist $userlist
+     * @return mixed
+     */
+    public static function delete_data_for_users(approved_userlist $userlist)
+    {
+        global $DB;
+
+        $context = $userlist->get_context();
+        $cm = $DB->get_record('course_modules', ['id' => $context->instanceid]);
+        $pa = $DB->get_record('peerassessment', ['id' => $cm->instance]);
+
+        list($userinsql, $userinparams) = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
+
+        $params = array_merge(['paid' => $pa->id], $userinparams);
+
+        // Works for rated users and comments (i.e. userid field).
+        $sql = "peerassessment = :paid AND userid {$userinsql}";
+
+        // Select clause for ratedby.
+        $ratersql = "peerassessment = :paid AND ratedby {$userinsql}";
+
+        $DB->delete_records_select('peerassessment_ratings', $sql, $params);
+        $DB->delete_records_select('peerassessment_ratings', $ratersql, $params);
+
+        $DB->delete_records_select('peerassessment_comments', $sql, $params);
     }
 }
