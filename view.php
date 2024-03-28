@@ -66,7 +66,7 @@ if ($data) {
     require_sesskey();
     if (!$canrate | $hasexpired) {
         // user doesn't hold the capability to rate in this assignment
-        print_error('cantrate', 'peerassessment');
+        new \moodle_exception('cantrate', 'peerassessment');
     }
     
     // Validate this 
@@ -76,17 +76,17 @@ if ($data) {
     $group = groups_get_group($groupid);
     if (!$group) {
         // Fail as group trying to rate for doesn't exist
-        print_error('groupdoesnotexist', 'peerassessment');
+        new \moodle_exception('groupdoesnotexist', 'peerassessment');
     }
     if (!groups_is_member($groupid, $USER->id)) {
-        print_error('notamemberofgroupspecified', 'peerassessment');
+        new \moodle_exception('notamemberofgroupspecified', 'peerassessment');
     }
     
     // Construct a PA instance
     $pa_instance = new \mod_peerassessment\peerassessment($pa, $groupid);
     $allowratechange = !$hasexpired & $canrate & groups_is_member($group->id, $USER->id) & $pa->canedit;
     if ($pa_instance->has_rated($USER->id) & !$allowratechange) {
-        print_error('alreadyrated', 'peerassessment');
+        new \moodle_exception('alreadyrated', 'peerassessment');
     }
     
     if ($data->rate) {
@@ -102,7 +102,7 @@ if ($data) {
                 $ratingstostore[] = $r;
             }
         }
-        
+
         try {
             foreach($ratingstostore as $r2s) {
                 $pa_instance->rate($r2s->ratee, $r2s->rating, $USER->id);
@@ -146,12 +146,12 @@ if($delete === 'delete') {
     $group = groups_get_group($groupid);
     if (!$group) {
         // Fail as group trying to rate for doesn't exist
-        print_error('groupdoesnotexist', 'peerassessment');
+        new \moodle_exception('groupdoesnotexist', 'peerassessment');
         exit();
     }
 
     if (!$canmanage) {
-        print_error('onlystaffcandeletearating', 'peerassessment');
+        new \moodle_exception('onlystaffcandeletearating', 'peerassessment');
         exit();
     }
     $ratedbyid = required_param('ratedby', PARAM_INT);

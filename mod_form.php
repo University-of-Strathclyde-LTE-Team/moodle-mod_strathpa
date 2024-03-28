@@ -15,7 +15,7 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         if (!empty($CFG->formatstringstriptags)) {
             $mform->setType('name', PARAM_TEXT);
         } else {
-            $mform->setType('name', PARAM_CLEAN);
+            $mform->setType('name', PARAM_CLEANHTML);
         }
         $mform->addRule('name', null, 'required', null, 'client');
 
@@ -31,16 +31,16 @@ class mod_peerassessment_mod_form extends moodleform_mod {
 
         $mform->addElement('header', 'availability', get_string('availability', 'assign'));
         $mform->setExpanded('availability', true);
-        
+
         $name = get_string('allowsubmissionsfromdate', 'assign');
         $options = array('optional'=>true);
         $mform->addElement('date_time_selector', 'timeavailable', $name, $options);
         $mform->addHelpButton('timeavailable', 'allowsubmissionsfromdate', 'peerassessment');
-        
+
         $name = get_string('duedate', 'assign');
         $mform->addElement('date_time_selector', 'timedue', $name, array('optional'=>true));
         $mform->addHelpButton('timedue', 'duedate', 'peerassessment');
-        
+
         $mform->addElement('header', 'advancedsettings', 'Advanced');
         $mform->addElement('selectyesno', 'canedit', get_string('canedit', 'peerassessment'));
         $mform->disabledIf('canedit', 'timedue[enabled]', 'notchecked');
@@ -77,7 +77,7 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $mform->addHelpButton('grade', 'grade', 'peerassessment');
         // Insert a note about no grade by default
         $nogradeinfo = $mform->createElement('static', 'nogradeinfo', get_string('nogradeinfo', 'peerassessment'), markdown_to_html(get_string('nogradeinfo_text', 'peerassessment')));
-        
+
         $mform->insertElementBefore($nogradeinfo, 'grade');
         $mform->addHelpButton('nogradeinfo', 'nogradeinfo', 'peerassessment');
         */
@@ -88,10 +88,10 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $this->apply_admin_defaults();
         $this->add_action_buttons();
     }
-    
+
     function add_completion_rules() {
         $mform = & $this->_form;
-        
+
         $group = array();
         $group[] = & $mform->createElement('checkbox', 'completionratingenabled', ' ', get_string('completionrating', 'peerassessment'));
         $completionoptions = array(1 => get_string('ratedallgroups', 'peerassessment'), '2' => get_string('ratedanygroup', 'peerassessment'));
@@ -99,11 +99,11 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $mform->setType('completionrating', PARAM_INT);
         $mform->addGroup($group, 'completionratinggroup', get_string('completionratinggroup', 'peerassessment'), array(' '), false);
         //$mform->addHelpButton('completionratingsgroup', array('completion', get_string('completionratings', 'peerassessment'), 'peerassessment'));
-        
+
         $mform->disabledIf('completionrating', 'completionratingenabled', 'notchecked');
         return array('completionratinggroup');
     }
-    
+
     function completion_rule_enabled($data) {
         return (!empty($data['completionratingenabled']) && $data['completionrating']!=0);
     }
