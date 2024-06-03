@@ -19,9 +19,9 @@ namespace mod_peerassessment\rating;
 /**
  * Represents the data for passing to the template that represents
  * a single rating option
+ * @package mod_peerassessment
  */
 class ratingelement {
-
     /**
      * ID of the user making the rating
      * @var int
@@ -45,5 +45,4 @@ class ratingelement {
      * @var unknown
      */
     public $name;
-
 }

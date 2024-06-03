@@ -1,11 +1,31 @@
 <?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+use core\context;
+use core\context\course;
+use core\context\module;
+use mod_peerassessment\peerassessment;
+
 defined('MOODLE_INTERNAL') || die();
 
-use mod_peerassessment\peerassessment;
 /**
- * 
+ *
  * @param unknown $feature
  * @return boolean|NULL
+ * @package mod_peerassessment
  */
 function peerassessment_supports($feature) {
     // Support the new Moodle 4 icons and make sure it still works on 3.11
@@ -13,7 +33,7 @@ function peerassessment_supports($feature) {
         return MOD_PURPOSE_ASSESSMENT;
     }
 
-    switch($feature) {
+    switch ($feature) {
         case FEATURE_GROUPS:
             return true;
         case FEATURE_GROUPINGS:
@@ -24,7 +44,7 @@ function peerassessment_supports($feature) {
             return false;
         case FEATURE_GRADE_HAS_GRADE:
             return true;    // TODO to be decided.
-        case FEATURE_COMPLETION_HAS_RULES: 
+        case FEATURE_COMPLETION_HAS_RULES:
             return true;
         case FEATURE_GRADE_OUTCOMES:
             return true;
@@ -36,7 +56,7 @@ function peerassessment_supports($feature) {
             return false;
         case FEATURE_ADVANCED_GRADING:
             return false;
-            
+
         default:
             return null;
     }
@@ -44,19 +64,21 @@ function peerassessment_supports($feature) {
 
 /**
  * Adds a new Peer Assessment activity
+ * @package mod_peerassessment
  */
 function peerassessment_add_instance($data, $mform) {
     global $DB, $USER;
     if (!$returnid = $DB->insert_record('peerassessment', $data)) {
         return false;
     }
-    $data->id=$returnid;
+    $data->id = $returnid;
     peerassessment_grade_item_update($data);
     return $returnid;
 }
 
 /**
  * Update Peer Assessment Activity Instance
+ * @package mod_peerassessment
  */
 function peerassessment_update_instance($data, $mform) {
     global $DB;
@@ -72,32 +94,33 @@ function peerassessment_update_instance($data, $mform) {
 
 /**
  * Remove a Peer Assessment activity instance
+ * @package mod_peerassessment
  */
 function peerassessment_delete_instance($id) {
     global $DB;
     $cm = get_coursemodule_from_instance('peerassessment', $id);
-    if (! $data = $DB->get_record('peerassessment', array('id'=>$id))) {
+    if (! $data = $DB->get_record('peerassessment', ['id' => $id])) {
         return false;
     }
     $result = true;
-    if (! $DB->delete_records('peerassessment', array('id'=>$data->id))) {
+    if (! $DB->delete_records('peerassessment', ['id' => $data->id])) {
         $result = false;
     }
-    if (! $DB->delete_records('peerassessment_ratings', array('peerassessment'=>$data->id))) {
+    if (! $DB->delete_records('peerassessment_ratings', ['peerassessment' => $data->id])) {
         $result = false;
     }
 
-     if ($events = $DB->get_records_select('event', "modulename = 'peerassessment' and instance = '{$data->id}'")) {
-        $coursecontext = context_course::instance($cm->course);
+    if ($events = $DB->get_records_select('event', "modulename = 'peerassessment' and instance = '{$data->id}'")) {
+        $coursecontext = course::instance($cm->course);
         foreach ($events as $event) {
             $event->context = $coursecontext;
-            //$ca->delete();
+            // $ca->delete();
             $ce = calendar_event::load($event);
             $ce->delete();
         }
     }
 
-    //peerassessment_grade_item_delete($data);
+    // peerassessment_grade_item_delete($data);
     return $result;
 }
 /*
@@ -106,19 +129,20 @@ function peerassessment_grading_areas_list() {
 }*/
 /*
 function peerassessment_get_user_grades($peerassessment, $userid = 0) {
-    
+
 }*/
 /**
  * Update activity grades
  * @category grade
- * 
+ *
  * @param stdClass $peerassessment Null means all peerassessments (with extra cmidnumber property)
  * @param number $userid specific user only, 0 means all
  * @param boolean $nullifnone If true and the user has no grade then a grade item with rawgrade == null will be inserted
+ * @package mod_peerassessment
  */
-function peerassessment_update_grades($peerassessment = null, $userid=0, $nullifnone = true) {
+function peerassessment_update_grades($peerassessment = null, $userid = 0, $nullifnone = true) {
     global $CFG, $DB;
-    require_once($CFG->libdir.'/gradelib.php');
+    require_once($CFG->libdir . '/gradelib.php');
     if (!isset($peerassessment->cmidnumber)) {
         $cm = get_coursemodule_from_instance("peerassessment", $peerassessment->id);
         $peerassessment->cmidnumber = $cm->id;
@@ -126,10 +150,9 @@ function peerassessment_update_grades($peerassessment = null, $userid=0, $nullif
     if ($peerassessment->ratingscale == 0) {
         debugging("gradeitemupdate");
         peerassessment_grade_item_update($peerassessment);
-        
     } else if ($grades = peerassessment_get_user_grades($peerassessment, $userid)) {
         peerassessment_grade_item_update($peerassessment, $grades);
-    } else if ($userid and $nullifnone) {
+    } else if ($userid && $nullifnone) {
         $grade = new stdClass();
         $grade->userid = $userid;
         $grade->rawgrade = null;
@@ -144,33 +167,34 @@ function peerassessment_update_grades($peerassessment = null, $userid=0, $nullif
  * Generate a "grade" for student.
  * @param unknown $peerassessment
  * @param unknown $userid
+ * @package mod_peerassessment
  */
 function peerassessment_get_user_grades($peerassessment, $userid) {
     if (is_null($peerassessment)) {
         return false;
     }
     $cm = get_coursemodule_from_instance("peerassessment", $peerassessment->id);
-    $context = context_module::instance($cm->id);
+    $context = module::instance($cm->id);
     if ($userid == 0) {
         // do what!?!
-        //debugging("getusergrades0");
+        // debugging("getusergrades0");
         $users = get_enrolled_users($context);
         $grades = [];
-        foreach($users as $uid=>$user) {
+        foreach (array_keys($users) as $uid) {
             // debugging($uid, D);
             $total = 0;
-            $numgroups = 0;//count($groups);
+            $numgroups = 0;// count($groups);
             $groups = groups_get_activity_allowed_groups($cm, $uid);
-            foreach($groups as $groupid => $group) {
-                $pa_instance = new \mod_peerassessment\peerassessment($peerassessment, $groupid);
-                $rating = $pa_instance->get_student_average_rating_received($uid, true);
-                //debugging("Rating $rating");
+            foreach (array_keys($groups) as $groupid) {
+                $painstance = new peerassessment($peerassessment, $groupid);
+                $rating = $painstance->get_student_average_rating_received($uid, true);
+                // debugging("Rating $rating");
                 if (!is_null($rating)) {
                     $total += $rating;
                     $numgroups++;
                 }
-                //debugging("Numgroups {$numgroups}");
-                if ($numgroups > 0 ) {
+                // debugging("Numgroups {$numgroups}");
+                if ($numgroups > 0) {
                     $avg = $total / $numgroups;
                     $grade = new stdClass();
                     $grade->userid = $uid;
@@ -186,23 +210,23 @@ function peerassessment_get_user_grades($peerassessment, $userid) {
                 }
             }
         }
-//        var_dump($grades);
+// var_dump($grades);
         return $grades;
     } else {
         // return for 1 user
-        //debugging("getusergrades {$userid}", DEBUG_DEVELOPER);
+        // debugging("getusergrades {$userid}", DEBUG_DEVELOPER);
         $total = 0;
-        $numgroups = 0;//count($groups);
+        $numgroups = 0;// count($groups);
         $groups = groups_get_activity_allowed_groups($cm);
-        foreach($groups as $groupid=>$group) {
-            $pa_instance = new \mod_peerassessment\peerassessment($peerassessment, $groupid);
-            $rating = $pa_instance->get_student_average_rating_received($userid, true);
+        foreach (array_keys($groups) as $groupid) {
+            $painstance = new peerassessment($peerassessment, $groupid);
+            $rating = $painstance->get_student_average_rating_received($userid, true);
             if (!is_null($rating)) {
                 $total += $rating;
                 $numgroups++;
             }
         }
-        if ($numgroups > 0 ) {
+        if ($numgroups > 0) {
             $avg = $total / $numgroups;
             $grade = new stdClass();
             $grade->userid = $userid;
@@ -224,39 +248,35 @@ function peerassessment_get_user_grades($peerassessment, $userid) {
  * @param unknown $data
  * @param unknown $grades
  * @return int 0 if ok, error code otherwise.
+ * @package mod_peerassessment
  */
 function peerassessment_grade_item_update($data, $grades = null) {
-    //return true;
-    
+    // return true;
+
     global $CFG;
     if (!function_exists('grade_update')) {
         require_once("{$CFG->libdir}/gradelib.php");
-    }    
+    }
     // based on the data module implementation..
-    $params = array('itemname'=>$data->name, 'idnumber'=>$data->cmidnumber);
-    if ($data->ratingscale== 0) {
+    $params = ['itemname' => $data->name, 'idnumber' => $data->cmidnumber];
+    if ($data->ratingscale == 0) {
         // No grading. NB. This can *never* happen!
         $params['gradetype'] = GRADE_TYPE_NONE;
-        
     } else if ($data->ratingscale > 0) {
         // Grade Type value
         $params['gradetype'] = GRADE_TYPE_VALUE;
         $params['grademax']  = $data->ratingscale;
         $params['grademin']  = 0;
-        
     } else if ($data->ratingscale < 0) {
         // Grade type scale
         $params['gradetype'] = GRADE_TYPE_SCALE;
         $params['scaleid']   = -$data->ratingscale;
     }
     if ($grades === 'reset') {
-        $params['reset'] =  true;
+        $params['reset'] = true;
         $grades = null;
     }
-    
-    $g_u = grade_update('mod/peerassessment', $data->course, 'mod', 'peerassessment', $data->id, 0, $grades, $params);
-    return $g_u;
-    
+    return grade_update('mod/peerassessment', $data->course, 'mod', 'peerassessment', $data->id, 0, $grades, $params);
 }
 
 
@@ -264,51 +284,53 @@ function peerassessment_grade_item_update($data, $grades = null) {
 function peerassessment_reset_userdata($data) {
     global $DB;
     $comstr = get_string('modulename', 'peerassessment');
-    $result_ratings = false;
-    $result_comments = false;
-    $result_gradebook = false;
+    $resultratings = false;
+    $resultcomments = false;
+    $resultgradebook = false;
     $overall = true;
-    $error_str  = '';
-    $status = array();
-    
+    $errorstr  = '';
+    $status = [];
+
     if (!empty($data->reset_peerassessment_all)) {
         $pasql = "SELECT pa.id
                        FROM {peerassessment} pa
                       WHERE pa.course = ?";
-    
-        $params = array($data->courseid);//implode(',',$pas);
-        //delete the ratings
-        $result_ratings = $DB->delete_records_select('peerassessment_ratings',
-                "peerassessment IN ($pasql)",
-                $params
-                );
-        if (!$result_ratings) {
-            $status[] =  array('component' => $comstr, 'item' => 'Remove ratings', 'error' => 'Unable to delete ratings');
-            $overall = $overall & false;
+
+        $params = [$data->courseid];// implode(',',$pas);
+        // delete the ratings
+        $resultratings = $DB->delete_records_select(
+            'peerassessment_ratings',
+            "peerassessment IN ($pasql)",
+            $params
+        );
+        if (!$resultratings) {
+            $status[] = ['component' => $comstr, 'item' => 'Remove ratings', 'error' => 'Unable to delete ratings'];
+            $overall &= false;
         } else {
-            $status[] =  array('component' => $comstr, 'item' => 'Remove ratings', 'error' => false);
-            $overall = $overall & true;
+            $status[] = ['component' => $comstr, 'item' => 'Remove ratings', 'error' => false];
+            $overall &= true;
         }
-    
-        //delete the comments
-        $result_comments = $DB->delete_records_select('peerassessment_comments',
-                "peerassessment IN ($pasql)",
-                $params
-                );
-        if (!$result_comments) {
-            $status[] =  array('component' => $comstr, 'item' => 'Remove comments', 'error' => 'Unable to delete comments');
-            $overall = $overall & false;
+
+        // delete the comments
+        $resultcomments = $DB->delete_records_select(
+            'peerassessment_comments',
+            "peerassessment IN ($pasql)",
+            $params
+        );
+        if (!$resultcomments) {
+            $status[] = ['component' => $comstr, 'item' => 'Remove comments', 'error' => 'Unable to delete comments'];
+            $overall &= false;
         } else {
-            $status[] =  array('component' => $comstr, 'item' => 'Remove comments', 'error' => false);
-            $overall = $overall & true;
+            $status[] = ['component' => $comstr, 'item' => 'Remove comments', 'error' => false];
+            $overall &= true;
         }
-    
-        //reset grades
+
+        // reset grades
         peerassessment_reset_gradebook($data->courseid);
-        if ($overall) {
-            $status[]  =  array('component' => $comstr, 'item' => 'Reset Peer Assessments', 'error' => false);
+        if ($overall !== 0) {
+            $status[]  = ['component' => $comstr, 'item' => 'Reset Peer Assessments', 'error' => false];
         } else {
-            //$status[]  =  array('component' => $comstr, 'item' => 'Reset Peer Assessments', 'error' => $error_str);
+            // $status[]  =  array('component' => $comstr, 'item' => 'Reset Peer Assessments', 'error' => $error_str);
         }
     }
     return $status;
@@ -317,6 +339,7 @@ function peerassessment_reset_userdata($data) {
 /**
  * We only allow a full reset of everything!
  * @param unknown $mform
+ * @package mod_peerassessment
  */
 function peerassessment_reset_course_form_definition(&$mform) {
     $mform->addElement('header', 'peerassessmentheader', get_string('modulenameplural', 'peerassessment'));
@@ -327,21 +350,23 @@ function peerassessment_reset_course_form_definition(&$mform) {
 /**
  * Course reset form defaults.
  * @return array
+ * @package mod_peerassessment
  */
 function peerassessment_reset_course_form_defaults($course) {
-    return array('reset_peerassessment_all'=>1);
+    return ['reset_peerassessment_all' => 1];
 }
 
 /**
  * Resets the grade boook data.
  * @param unknown $courseid
  * @param string $type
+ * @package mod_peerassessment
  */
-function peerassessment_reset_gradebook($courseid, $type='') {
+function peerassessment_reset_gradebook($courseid, $type = '') {
     global $CFG, $DB;
 
     $wheresql = '';
-    $params = array($courseid);
+    $params = [$courseid];
     /*
      if ($type) {
      $wheresql = "AND pa.type=?";
@@ -363,22 +388,22 @@ function peerassessment_reset_gradebook($courseid, $type='') {
  * Trace function
  * @param string $message Message to output
  * @param int $level Unused at the moment
+ * @package mod_peerassessment
  */
 function peerassessment_trace($message, $level = DEBUG_DEVELOPER) {
     global $CFG, $USER;
-    return; 
-    if (debugging('', DEBUG_DEVELOPER) && !empty($message)) {        
-        
+    return;
+    if (debugging('', DEBUG_DEVELOPER) && !empty($message)) {
         $forcedebug = false;
         if (!empty($CFG->debugusers) && $USER) {
-            $debugusers = explode(',', $CFG->debugusers);
+            $debugusers = explode(',', (string) $CFG->debugusers);
             $forcedebug = in_array($USER->id, $debugusers);
         }
-        
-        if (!$forcedebug and (empty($CFG->debug) || ($CFG->debug != -1 and $CFG->debug < $level))) {
+
+        if (!$forcedebug && (empty($CFG->debug) || ($CFG->debug != -1 && $CFG->debug < $level))) {
             return false;
         }
-        
+
         if (!isset($CFG->debugdisplay)) {
             $CFG->debugdisplay = ini_get_bool('display_errors');
         }
@@ -389,30 +414,27 @@ function peerassessment_trace($message, $level = DEBUG_DEVELOPER) {
         } else if (NO_DEBUG_DISPLAY) {
             // Script does not want any errors or debugging in output,
             // we send the info to error log instead.
-            error_log('Debugging: ' . $message . ' in '. PHP_EOL . $from);
-
-        } else if ($forcedebug or $CFG->debugdisplay) {
+            error_log('Debugging: ' . $message . ' in ' . PHP_EOL . $from);
+        } else if ($forcedebug || $CFG->debugdisplay) {
             if (!defined('DEBUGGING_PRINTED')) {
                 define('DEBUGGING_PRINTED', 1); // Indicates we have printed something.
             }
-            if (CLI_SCRIPT) {
+            if (CLI_SCRIPT !== 0) {
                 echo "++ $message ++\n$from";
             } else {
-                echo '<div class="notifytiny debuggingmessage" data-rel="debugging">' , $message , $from , '</div>';
+                echo '<div class="notifytiny debuggingmessage" data-rel="debugging">', $message, $from, '</div>';
             }
-
         } else {
             trigger_error($message . $from, E_USER_NOTICE);
         }
-        
     }
-
 }
 
 /**
  * @param navigation_node $settings
  * @param context $context
  * @return void
+ * @package mod_peerassessment
  */
 function peerassessment_extend_settings_navigation(settings_navigation $settings, navigation_node $navref) {
     global $PAGE, $USER;
@@ -421,7 +443,7 @@ function peerassessment_extend_settings_navigation(settings_navigation $settings
         $exportaction = new moodle_url(
             '/mod/peerassessment/export.php',
             [
-                'id' => $PAGE->cm->id
+                'id' => $PAGE->cm->id,
             ]
         );
         $node = navigation_node::create(
@@ -439,11 +461,11 @@ function peerassessment_extend_settings_navigation(settings_navigation $settings
 
 function peerassessment_get_completion_state($course, $cm, $userid, $type) {
     global $DB, $CFG;
-    if (!($pa = $DB->get_record('peerassessment', array('id' => $cm->instance)))) {
-        throw new \moodle_exception("Can't find peer assessment {$cm->instance}");
+    if (!($pa = $DB->get_record('peerassessment', ['id' => $cm->instance]))) {
+        throw new moodle_exception("Can't find peer assessment {$cm->instance}");
     }
 
-    if($pa->completionrating) {
+    if ($pa->completionrating) {
         $usergroups = groups_get_activity_allowed_groups($cm, $userid);
 
         if (empty($usergroups)) {
@@ -451,7 +473,7 @@ function peerassessment_get_completion_state($course, $cm, $userid, $type) {
         }
 
         $usergroupids = array_keys($usergroups);
-        list($ugsql, $params) = $DB->get_in_or_equal($usergroupids);
+        [$ugsql, $params] = $DB->get_in_or_equal($usergroupids);
         $completionssql = "SELECT count(distinct groupid) 
                 FROM {peerassessment_ratings} 
                 WHERE groupid $ugsql
@@ -460,7 +482,7 @@ function peerassessment_get_completion_state($course, $cm, $userid, $type) {
         $params[] = $userid;
         $params[] = $cm->instance;
         $completions = $DB->count_records_sql($completionssql, $params);
-        
+
         if ($pa->completionrating == peerassessment::RATE_ALL_GROUPS) {
             $expected = count($usergroupids);
             if ($completions == $expected) {

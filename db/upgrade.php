@@ -1,5 +1,20 @@
 <?php
-function xmldb_peerassessment_upgrade($oldversion=0) {
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+function xmldb_peerassessment_upgrade($oldversion = 0) {
     global $CFG, $THEME, $DB;
     $dbman = $DB->get_manager();
     $result = true;
@@ -25,7 +40,6 @@ function xmldb_peerassessment_upgrade($oldversion=0) {
     }
     */
     if ($result && $oldversion < 2010120304) {
-
         // Define table classcatalogue to be created
         $table = new xmldb_table('peerassessment');
 
@@ -55,7 +69,6 @@ function xmldb_peerassessment_upgrade($oldversion=0) {
      * All of the subsequent updates can be rolled in to a single update later.
      */
     if ($oldversion < 2016092305) {
-
         // Define field groupid to be added to peerassessment_ratings.
         $table = new xmldb_table('peerassessment_ratings');
         $field = new xmldb_field('groupid', XMLDB_TYPE_INTEGER, '11', null, XMLDB_NOTNULL, null, 0, 'ratedby');
@@ -85,10 +98,8 @@ function xmldb_peerassessment_upgrade($oldversion=0) {
         }
         // Migrate all "old" peer assessments to use simple 5 point ratings
         require_once("{$CFG->dirroot}/mod/peerassessment/db/upgradelib.php");
-        mod_peerassessment_upgrade_to_2016092305($dbman);
+        mod_peerassessment_upgrade_to_2016092305();
         upgrade_mod_savepoint(true, 2016092305, 'peerassessment');
     }
     return $result;
-
 }
-

@@ -1,15 +1,31 @@
-<?php 
-$string['modulename'] = 'Peer Assessment';
-$string['modulenameplural'] = 'Peer Assessments';
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-$string['modulename_help'] = 'The Peer Assessment activity allows members of groups to rate their peers against a scale. 
+
+$string['modulename'] = 'Group Peer Assessment';
+$string['modulenameplural'] = 'Group Peer Assessments';
+
+$string['modulename_help'] = 'The Group Peer Assessment activity allows members of groups to rate their peers against a scale. 
 
 It may be used to solicit feedback on:
 
 * Group dynamic
 * Contribution to group work
 
-Or any scenario where a value judgement is being made on peers.'; 
+Or any scenario where a value judgement is being made on peers.';
 
 $string['pluginname'] = 'Peer Assessment';
 $string['pluginadministration'] = 'Peer Assessment';
@@ -17,8 +33,8 @@ $string['allowsubmissionsfromdate'] = 'Allow submissions from';
 $string['allowsubmissionsfromdate_help'] = 'Students will only be able to submit their ratings after this date.';
 $string['alreadyrated'] = 'You have rated your peers.';
 $string['backtocourse'] = 'Back to class';
-$string['canedit'] 	= 'Allow student to change their responses.';
-$string['canedit_help'] 	= 'Students may change their responses up to the Due Date. After the due date changes are not permitted.
+$string['canedit']  = 'Allow student to change their responses.';
+$string['canedit_help']     = 'Students may change their responses up to the Due Date. After the due date changes are not permitted.
 
 A Due Date *must* be set to enable this option.';
 $string['cantrate'] = 'You are not able to rate your peers. Please check with your lecturer that you are in a group.';
@@ -32,7 +48,7 @@ $string['confirmdelete'] = 'Are you sure you want to delete this user\'s ratings
 $string['csvwithseleteddelimiter'] = 'CSV with Selected Delimiter';
 $string['defaultdownloadname'] = 'peerassessment';
 $string['duedate'] = 'Due date';
-$string['duedate_help']= 'Ratings *must* be completed by this date.
+$string['duedate_help'] = 'Ratings *must* be completed by this date.
 
 If a due date is set you may allow student to change their responses up to the due date.';
 $string['export'] = 'Export';
@@ -47,7 +63,7 @@ $string['frequencyweekly'] = 'Weekly';
 $string['introduction'] = 'Introduction';
 $string['issues_staff'] = 'The following problems were identified:';
 $string['issues_student'] = 'This activity has not been configured correctly, please ask your lecturer to access this page and a list of identified issues for them to address will be displayed.';
-$string['heading_viewcomment'] = '{$a->activity} - {$a->groupname} - {$a->username}'; 
+$string['heading_viewcomment'] = '{$a->activity} - {$a->groupname} - {$a->username}';
 $string['lowerbound'] = 'Lower bound';
 $string['lowerbound_help'] = 'Highlight average ratings equal or less than this value.
 
@@ -64,7 +80,7 @@ $string['nogradeinfo'] = 'Grading Peer Assessments';
 $string['nogradeinfo_text'] = '**Grading is disabled by default.** (See the help icon for further information).
 
 There is **no** grading interface within the Peer Assessment activity, you must enter grades via the grade book.';
-$string['nogradeinfo_help'] ='As it is not possible to determine if you would be wanting to give the grade
+$string['nogradeinfo_help'] = 'As it is not possible to determine if you would be wanting to give the grade
 to a student on the basis of the ratings they\'ve given or on the basis of the ratings they have recieved grading is disabled by default.
 
 If you wish to be able to give a grade to a user (for what ever reason you choose) you may enable grading. This will create a grade item in the 
@@ -72,13 +88,14 @@ gradebook for this activity.
         
 It is then up to you to decide what the grade represents to the student.
 ';
-$string['grade_help'] ='Select the type of grading used for this activity. If "scale" is chosen, you can then choose the scale from the "scale" dropdown. If using "point" grading, you can then enter the maximum grade available for this activity.';
+$string['grade_help'] = 'Select the type of grading used for this activity. If "scale" is chosen, you can then choose the scale from the "scale" dropdown. If using "point" grading, you can then enter the maximum grade available for this activity.';
 $string['notamemberofgroup'] = 'You do not belong to a group. Please contact your lecturer / tutor.';
 $string['notamemberofgroup_warning'] = '{$a->affecteduserid} is not a member of the group {$a->groupid}';
 $string['multiplecommentsfounderror'] = 'Multiple comments were found against this rating. This should not happen, please contact help@strath.ac.uk with the following information:
 
 # Comments; {$a->count}, Userid: {$a->userid}, Instanceid: {$a->instanceid}
 ';
+$string['pagradetypeheader'] = 'Grading Scale/Points';
 $string['ratedallgroups'] = 'Rated all groups';
 $string['ratedanygroup'] = 'Rated any group';
 $string['ratingscale'] = 'Scale to rate peers against';

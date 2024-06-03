@@ -1,22 +1,38 @@
 <?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace mod_peerassessment\privacy;
 
+use coding_exception;
+use core\context\module;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\context;
 use core_privacy\local\request\contextlist;
 use core_privacy\local\request\deletion_criteria;
 use core_privacy\local\request\helper;
+use core_privacy\local\request\transform;
 use core_privacy\local\request\writer;
+use dml_exception;
+use stdClass;
 
 class provider implements
     \core_privacy\local\metadata\provider,
-    \core_privacy\local\request\plugin\provider
-{
-
-    public static function get_metadata(collection $collection): collection
-    {
+    \core_privacy\local\request\plugin\provider {
+    public static function get_metadata(collection $collection): collection {
         $collection->add_database_table(
             'peerassessment_ratings',
             [
@@ -25,21 +41,21 @@ class provider implements
                 'rating' => 'privacy:metadata:peerassessment_ratings:rating',
                 'ratedby' => 'privacy:metadata:peerassessment_ratings:ratedby',
                 'groupid' => 'privacy:metadata:groupid',
-                'timemodified' => 'privacy:metadata:timemodified'
+                'timemodified' => 'privacy:metadata:timemodified',
             ],
             'privacy:metadata:peerassessment_ratings'
         );
         $collection->add_database_table(
-          'peerassessment_comments',
-          [
+            'peerassessment_comments',
+            [
               'userid' => 'privacy:metadata:peerassessment_comments:userid',
               'peerassessment' => 'privacy:metadata:peerassessment',
               'timecreated' => 'privacy:metadata:timecreated',
               'timemodified' => 'privacy:metadata:timemodified',
               'studentcomment' => 'privacy:metadata:peerassessment_comments:studentcomment',
               'groupid' => 'privacy:metadata:groupid',
-          ],
-          'privacy:metadata:peerassessment_comments'
+            ],
+            'privacy:metadata:peerassessment_comments'
         );
 
         return $collection;
@@ -57,7 +73,7 @@ class provider implements
         /*
          * Peer assessment context should only be in the activity
          */
-        $contextlist = new \core_privacy\local\request\contextlist();
+        $contextlist = new contextlist();
 
         // Fetch all the contexts where the subject has been rated by another user.
         // Fetch all the contexts where the subject has made a comment.
@@ -83,9 +99,9 @@ class provider implements
          */
         $params = [
             'modname' => "peerassessment",
-            'contextlevel' => CONTEXT_MODULE,
+            'contextlevel' => module::LEVEL,
             'userid1'   => $userid,
-            'userid2'   => $userid
+            'userid2'   => $userid,
         ];
 
         $contextlist->add_from_sql($sql, $params);
@@ -144,10 +160,8 @@ class provider implements
      * along with any generatic data or area files.
      * @see \mod_choice\privacy\provider::export_choice_data_for_user()  Basis of this code.
      * @param array $ratingdata
-     * @param \context_module $context
-     * @param \stdClass $user
      */
-    protected static function export_pa_data_for_user(array $padata, \context_module $context, \stdClass $user, $subcontext=[]) {
+    protected static function export_pa_data_for_user(array $padata, module $context, stdClass $user, $subcontext = []) {
         // Fetch generic module data.
         $contextdata = helper::get_context_data($context, $user);
 
@@ -178,14 +192,13 @@ class provider implements
 
     /**
      * Export ratings.
-     * @param approved_contextlist $contextlist
-     * @throws \coding_exception
-     * @throws \dml_exception
+     * @throws coding_exception
+     * @throws dml_exception
      */
     protected static function export_ratings(approved_contextlist $contextlist, $user) {
         global $DB;
 
-        list($contextsql, $contextparams) = $DB->get_in_or_equal($contextlist->get_contextids(), SQL_PARAMS_NAMED);
+        [$contextsql, $contextparams] = $DB->get_in_or_equal($contextlist->get_contextids(), SQL_PARAMS_NAMED);
 
         $sql = "SELECT cm.id AS cmid,
                       par.rating AS rating,
@@ -203,15 +216,16 @@ class provider implements
 
         $ratings = $DB->get_recordset_sql($sql, $params);
         // Loop through each of the ratings given to this user.
+        $ratingdata = [];
         foreach ($ratings as $rating) {
             if ($lastcmid != $rating->cmid) {
-                if (!empty($ratingdata)) {
-                    $context = \context_module::instance($lastcmid);
+                if ($ratingdata !== []) {
+                    $context = module::instance($lastcmid);
                     self::export_pa_data_for_user($ratingdata, $context, $user, ['ratings']);
                 }
                 $ratingdata = [
                     'rating' => [],
-                    'timemodified' => \core_privacy\local\request\transform::datetime($rating->timemodified)
+                    'timemodified' => transform::datetime($rating->timemodified),
                 ];
             }
             $ratingdata['rating'] = $rating->rating;
@@ -219,15 +233,14 @@ class provider implements
         }
         $ratings->close();
 
-        if (!empty($ratingdata)) {
-            $context = \context_module::instance($lastcmid);
+        if ($ratingdata !== []) {
+            $context = module::instance($lastcmid);
             self::export_pa_data_for_user($ratingdata, $context, $user, ['ratings']);
         }
     }
 
     /**
      * Export peer assessment comments made *by* the user
-     * @param approved_contextlist $contextlist
      * @param stdClass $user
      */
     protected static function export_comments(approved_contextlist $contextlist, $user) {
@@ -236,7 +249,7 @@ class provider implements
             // This will also prevent an empty array being passed to get_in_or_equal().
             return;
         }
-        list($contextsql, $contextparams) = $DB->get_in_or_equal($contextlist->get_contextids(), SQL_PARAMS_NAMED);
+        [$contextsql, $contextparams] = $DB->get_in_or_equal($contextlist->get_contextids(), SQL_PARAMS_NAMED);
 
         $sql = "SELECT cm.id AS cmid,
                       pac.studentcomment AS comment,
@@ -254,16 +267,17 @@ class provider implements
         $lastcmid = null;
 
         $comments = $DB->get_recordset_sql($sql, $params);
+        $commentdata = [];
         foreach ($comments as $comment) {
             if ($lastcmid != $comment->cmid) {
-                if (!empty($commentdata)) {
-                    $context = \context_module::instance($lastcmid);
+                if ($commentdata !== []) {
+                    $context = module::instance($lastcmid);
                     self::export_pa_data_for_user($commentdata, $context, $user, ['comments']);
                 }
                 $commentdata = [
                     'comment' => [],
-                    'timecreated' => \core_privacy\local\request\transform::datetime($comment->timecreated),
-                    'timemodified' => \core_privacy\local\request\transform::datetime($comment->timemodified)
+                    'timecreated' => transform::datetime($comment->timecreated),
+                    'timemodified' => transform::datetime($comment->timemodified),
 
                 ];
             }
@@ -272,18 +286,18 @@ class provider implements
         }
         $comments->close();
 
-        if (!empty($commentdata)) {
-            $context = \context_module::instance($lastcmid);
+        if ($commentdata !== []) {
+            $context = module::instance($lastcmid);
             self::export_pa_data_for_user($commentdata, $context, $user, ['comments']);
         }
     }
     /**
-     * @param \context|context $context
+     * @param \core\context|context $context
      */
-    public static function delete_data_for_all_users_in_context(\context $context) {
+    public static function delete_data_for_all_users_in_context(\core\context $context) {
         global $DB;
 
-        if ($context->contextlevel != CONTEXT_MODULE) {
+        if ($context->contextlevel != module::LEVEL) {
             return;
         }
         if (!$cm = get_coursemodule_from_id('peerassessment', $context->instanceid)) {
@@ -294,14 +308,13 @@ class provider implements
 
         $tx = $DB->start_delegated_transaction();
         $DB->delete_records('peerassessment_ratings', [
-            'peerassessment' => $instanceid
+            'peerassessment' => $instanceid,
         ]);
 
         $DB->delete_records('peerassessment_comments', [
-            'peerassessment' => $instanceid
+            'peerassessment' => $instanceid,
         ]);
         $tx->allow_commit();
-
     }
 
     /**
@@ -323,11 +336,11 @@ class provider implements
 
             $DB->delete_records('peerassessment_ratings', [
                 'peerassessment' => $instanceid,
-                'ratedby' => $userid
+                'ratedby' => $userid,
             ]);
             $DB->delete_records('peerassessment_comments', [
                 'peerassessment' => $instanceid,
-                'userid' => $userid
+                'userid' => $userid,
             ]);
         }
         $tx->allow_commit();

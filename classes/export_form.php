@@ -16,16 +16,16 @@
 
 namespace mod_peerassessment;
 
+use csv_import_reader;
+use moodleform;
+
 defined('MOODLE_INTERNAL') || die('Direct access to this script is forbidden!');
 
-require_once($CFG->libdir.'/formslib.php');
+require_once($CFG->libdir . '/formslib.php');
 require_once($CFG->libdir . '/csvlib.class.php');
 
-class export_form extends \moodleform {
-    public function __construct($url, $groups, $cm, $data) {
-        $this->_groups = $groups;
-        $this->_cm = $cm;
-        $this->_data = $data;
+class export_form extends moodleform {
+    public function __construct($url, public $_groups, public $_cm, public $_data) {
         parent::__construct($url);
     }
 
@@ -33,9 +33,9 @@ class export_form extends \moodleform {
 
         $mform = $this->_form;
         $mform->addElement('header', 'export', get_string('chooseexportformat', 'mod_peerassessment'));
-        $choices = \csv_import_reader::get_delimiter_list();
+        $choices = csv_import_reader::get_delimiter_list();
         $key = array_search(';', $choices);
-        if (! $key === false) {
+        if ($key) {
             unset($choices[$key]);
         }
 
@@ -45,7 +45,7 @@ class export_form extends \moodleform {
         $typesarray[] = $mform->createElement('select', 'delimiter_name', null, $choices);
         $typesarray[] = $mform->createElement('radio', 'exporttype', null, "JSON&nbsp;", 'json');
 
-        $mform->addGroup($typesarray, 'exportar', '', array(''), false);
+        $mform->addGroup($typesarray, 'exportar', '', [''], false);
         $mform->addRule('exportar', null, 'required');
         $mform->setDefault('exporttype', 'csv');
         if (array_key_exists('cfg', $choices)) {
@@ -60,7 +60,7 @@ class export_form extends \moodleform {
         foreach ($fields as $field) {
             $html = "";
             $name = ucfirst($field);
-            $mform->addElement("advcheckbox", "field_{$field}", $html, $name, array('group' => 1));
+            $mform->addElement("advcheckbox", "field_{$field}", $html, $name, ['group' => 1]);
             $mform->setDefault("field_{$field}", 1);
         }
 
@@ -69,7 +69,7 @@ class export_form extends \moodleform {
         foreach ($this->_groups as $group) {
             $html = "";
             $name = $group->name;
-            $mform->addElement("advcheckbox", "group_{$group->id}", $html, $name, array('group' => 2));
+            $mform->addElement("advcheckbox", "group_{$group->id}", $html, $name, ['group' => 2]);
             $mform->setDefault("group_{$group->id}", 1);
         }
         $this->add_checkbox_controller(2, null, null, 1);

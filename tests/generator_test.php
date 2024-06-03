@@ -1,4 +1,20 @@
 <?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+use core\context\module;
 
 /**
  * Unit tests for the Mod Peer Assessment Generator
@@ -6,8 +22,9 @@
  * @category phpunit
  * @copyright 2016 Michael Hughes
  * @group mod_peerassessment
+ * @package mod_peerassessment
  */
-class mod_peerassessment_generator_testcase extends advanced_testcase {
+class generator_test extends advanced_testcase {
     /**
      * Test the Generator.
      */
@@ -21,7 +38,7 @@ class mod_peerassessment_generator_testcase extends advanced_testcase {
         $this->assertInstanceOf('mod_peerassessment_generator', $generator);
         $this->assertEquals('peerassessment', $generator->get_modulename());
     }
-    
+
     /**
      * Test the Generator create instance method.
      */
@@ -34,12 +51,12 @@ class mod_peerassessment_generator_testcase extends advanced_testcase {
 
         $course = $this->getDataGenerator()->create_course();
 
-        $this->assertFalse($DB->record_exists('lesson',array('course' => $course->id)));
+        $this->assertFalse($DB->record_exists('lesson', ['course' => $course->id]));
 
-        $this->getDataGenerator()->create_module('peerassessment', array('course' => $course->id));
-        $this->getDataGenerator()->create_module('peerassessment', array('course' => $course->id));
-        $this->getDataGenerator()->create_module('peerassessment', array('course' => $course->id));
-        $pa = $this->getDataGenerator()->create_module('peerassessment', array('course' => $course->id));
+        $this->getDataGenerator()->create_module('peerassessment', ['course' => $course->id]);
+        $this->getDataGenerator()->create_module('peerassessment', ['course' => $course->id]);
+        $this->getDataGenerator()->create_module('peerassessment', ['course' => $course->id]);
+        $pa = $this->getDataGenerator()->create_module('peerassessment', ['course' => $course->id]);
         $this->assertEquals(4, $DB->count_records('peerassessment'));
 
         $cm = get_coursemodule_from_instance('peerassessment', $pa->id);
@@ -47,7 +64,7 @@ class mod_peerassessment_generator_testcase extends advanced_testcase {
         $this->assertEquals('peerassessment', $cm->modname);
         $this->assertEquals($course->id, $cm->course);
 
-        $context = context_module::instance($cm->id);
+        $context = module::instance($cm->id);
         $this->assertEquals($pa->cmid, $context->instanceid);
     }
 }

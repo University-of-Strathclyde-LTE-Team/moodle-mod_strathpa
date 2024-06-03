@@ -16,13 +16,16 @@
 
 namespace mod_peerassessment;
 
+use coding_exception;
+use csv_export_writer;
+use moodle_exception;
+
 class exporter {
     private $type;
     private $pa;
     private $delimiter;
     private $fields;
     private $selectedfields;
-    private $selectedgroups;
 
     /**
      * @param unknown $pa Peer Assessment DB Record
@@ -32,13 +35,12 @@ class exporter {
      * @param unknown $selectedfields
      * @param number $selectedgroups
      */
-    public function __construct($pa, $type, $delimiter, $fields, $selectedfields, $selectedgroups = 0) {
+    public function __construct($pa, $type, $delimiter, $fields, $selectedfields, private $selectedgroups = 0) {
         $this->pa = $pa;
         $this->type = $type;
         $this->delimiter = $delimiter;
         $this->fields = $fields;
         $this->selectedfields = $selectedfields;
-        $this->selectedgroups = $selectedgroups;
     }
     protected function get_exportdata() {
         $includecomments = in_array('comment', $this->selectedfields);
@@ -74,7 +76,7 @@ class exporter {
                     $line["lastname"] = $member->lastname;
                     $line["regno"] = $member->phone2; // Now phone2 .
                     $line["groupid"] = $g->id;
-                    $line ['groupname'] = $g->name;
+                    $line['groupname'] = $g->name;
 
                     if ($includeratings) {
                         $ratings = $pa->get_ratings();
@@ -114,7 +116,7 @@ class exporter {
                         $exportdata[] = $line;
                     }
                 }
-            } catch (\coding_exception $e) {
+            } catch (coding_exception $e) {
                 debugging("{$e->getMessage()}", DEBUG_DEVELOPER);
                 continue;
             }
@@ -135,7 +137,7 @@ class exporter {
                 return $g;
             }
         }
-        throw new \coding_exception("Group does not exist");
+        throw new coding_exception("Group does not exist");
     }
 
     /**
@@ -155,7 +157,7 @@ class exporter {
             return $this->$exportfunc($exportdata);
         } else {
             // Handle no export function for the export type specified.
-            throw new \moodle_exception('unknownformat', 'peerassessment');
+            throw new moodle_exception('unknownformat', 'peerassessment');
         }
     }
     /**
@@ -163,7 +165,7 @@ class exporter {
      */
     protected function export_csv($exportdata) {
         $filename = get_string('defaultdownloadname', 'peerassessment');
-        \csv_export_writer::download_array($filename, $exportdata, $this->delimiter);
+        csv_export_writer::download_array($filename, $exportdata, $this->delimiter);
     }
 
     /**
@@ -176,8 +178,7 @@ class exporter {
         $filename = clean_filename($dataname);
         $filename .= clean_filename('-' . gmdate("Ymd_Hi"));
         $filename .= clean_filename("-{$this->delimiter}_separated");
-        $filename .= ".json";
-        return $filename;
+        return $filename . ".json";
     }
     protected function export_json($exportdata) {
         array_shift($exportdata);
@@ -204,7 +205,7 @@ class exporter {
             header('Cache-Control: private, must-revalidate, pre-check=0, post-check=0, max-age=0');
             header('Pragma: no-cache');
         }
-        header('Expires: '. gmdate('D, d M Y H:i:s', 0) .' GMT');
+        header('Expires: ' . gmdate('D, d M Y H:i:s', 0) . ' GMT');
         header("Content-Type: $mimetype\n");
         header("Content-Disposition: attachment; filename=\"$filename\"");
     }

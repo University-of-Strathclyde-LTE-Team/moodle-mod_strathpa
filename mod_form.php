@@ -1,17 +1,34 @@
 <?php
-require_once($CFG->dirroot.'/course/moodleform_mod.php');
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-MoodleQuickForm::registerElementType('pagrade', $CFG->dirroot.'/mod/peerassessment/classes/output/pagrade.php', '\mod_peerassessment\output\pagrade');
+require_once($CFG->dirroot . '/course/moodleform_mod.php');
+
+MoodleQuickForm::registerElementType(
+    'pagrade',
+    $CFG->dirroot . '/mod/peerassessment/classes/output/pagrade.php',
+    '\mod_peerassessment\output\pagrade');
 
 class mod_peerassessment_mod_form extends moodleform_mod {
-
     public function definition() {
         global $CFG, $COURSE;
         $mform =& $this->_form;
-        //-------------------------------------------------------------------------------
+        // -------------------------------------------------------------------------------
         $mform->addElement('header', 'general', get_string('general', 'form'));
 
-        $mform->addElement('text', 'name', get_string('name'), array('size'=>'48'));
+        $mform->addElement('text', 'name', get_string('name'), ['size' => '48']);
         if (!empty($CFG->formatstringstriptags)) {
             $mform->setType('name', PARAM_TEXT);
         } else {
@@ -23,28 +40,34 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         /* $mform->addElement('header', 'additionalinfo', get_string('additionalinfoheader', 'peerassessment'));
         $mform->addElement('html', get_string('additionalinfo', 'peerassessment'));
  */
-        $ratingscaleoptions = array();
+        $mform->addElement('header','pagradetypeheader',
+            get_string('pagradetypeheader',
+            'mod_peerassessment')
+        );
+        $mform->setExpanded('pagradetypeheader');
+        $mform->addHelpButton('pagradetypeheader', 'ratingscale', 'peerassessment');
+        $ratingscaleoptions = [];
+
         $mform->addElement('pagrade', 'ratingscale', get_string('ratingscale', 'peerassessment'), $ratingscaleoptions);
-        //$mform->disabledIf('ratingscale', 'assessed', 'eq', 0);
-        $mform->addHelpButton('ratingscale', 'ratingscale', 'peerassessment');
-        //$mform->setDefault('ratingscale', $CFG->gradepointdefault);
+        // $mform->disabledIf('ratingscale', 'assessed', 'eq', 0);
+        // $mform->setDefault('ratingscale', $CFG->gradepointdefault);
 
         $mform->addElement('header', 'availability', get_string('availability', 'assign'));
         $mform->setExpanded('availability', true);
 
         $name = get_string('allowsubmissionsfromdate', 'assign');
-        $options = array('optional'=>true);
+        $options = ['optional' => true];
         $mform->addElement('date_time_selector', 'timeavailable', $name, $options);
         $mform->addHelpButton('timeavailable', 'allowsubmissionsfromdate', 'peerassessment');
 
         $name = get_string('duedate', 'assign');
-        $mform->addElement('date_time_selector', 'timedue', $name, array('optional'=>true));
+        $mform->addElement('date_time_selector', 'timedue', $name, ['optional' => true]);
         $mform->addHelpButton('timedue', 'duedate', 'peerassessment');
 
         $mform->addElement('header', 'advancedsettings', 'Advanced');
         $mform->addElement('selectyesno', 'canedit', get_string('canedit', 'peerassessment'));
         $mform->disabledIf('canedit', 'timedue[enabled]', 'notchecked');
-        $mform->addHelpButton('canedit', 'canedit','peerassessment');
+        $mform->addHelpButton('canedit', 'canedit', 'peerassessment');
         /*
         // Removing inline with STRATHPA-50.
         $options=array();
@@ -55,10 +78,10 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $mform->addElement('select', 'frequency', get_string('frequency', 'peerassessment'), $options);
         */
         // TODO Decide if we're keeping upper/lower bound highlighting.
-        $mform->addElement('text', 'lowerbound', get_string('lowerbound', 'peerassessment'), array('value' => '2.5'));
+        $mform->addElement('text', 'lowerbound', get_string('lowerbound', 'peerassessment'), ['value' => '2.5']);
         $mform->setType('lowerbound', PARAM_RAW);
         $mform->addHelpButton('lowerbound', 'lowerbound', 'peerassessment');
-        $mform->addElement('text', 'upperbound', get_string('upperbound', 'peerassessment'), array('value' => '3.5'));
+        $mform->addElement('text', 'upperbound', get_string('upperbound', 'peerassessment'), ['value' => '3.5']);
         $mform->setType('upperbound', PARAM_RAW);
 
         $mform->addHelpButton('upperbound', 'upperbound', 'peerassessment');
@@ -69,10 +92,10 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $mform->disabledIf('upperbound', 'ratingscale[pagrade_type]', 'neq', 'point');
         // Decide if we're making this a gradable activity!
         $this->standard_grading_coursemodule_elements();
-        if($mform->elementExists('grade')) {
+        if ($mform->elementExists('grade')) {
             $mform->removeElement('grade');
         }
-        //$mform->setDefault('grade', null);
+        // $mform->setDefault('grade', null);
         /*
         $mform->addHelpButton('grade', 'grade', 'peerassessment');
         // Insert a note about no grade by default
@@ -92,19 +115,19 @@ class mod_peerassessment_mod_form extends moodleform_mod {
     function add_completion_rules() {
         $mform = & $this->_form;
 
-        $group = array();
+        $group = [];
         $group[] = & $mform->createElement('checkbox', 'completionratingenabled', ' ', get_string('completionrating', 'peerassessment'));
-        $completionoptions = array(1 => get_string('ratedallgroups', 'peerassessment'), '2' => get_string('ratedanygroup', 'peerassessment'));
-        $group[] = & $mform->createElement('select', 'completionrating', ' ', $completionoptions );
+        $completionoptions = [1 => get_string('ratedallgroups', 'peerassessment'), '2' => get_string('ratedanygroup', 'peerassessment')];
+        $group[] = & $mform->createElement('select', 'completionrating', ' ', $completionoptions);
         $mform->setType('completionrating', PARAM_INT);
-        $mform->addGroup($group, 'completionratinggroup', get_string('completionratinggroup', 'peerassessment'), array(' '), false);
-        //$mform->addHelpButton('completionratingsgroup', array('completion', get_string('completionratings', 'peerassessment'), 'peerassessment'));
+        $mform->addGroup($group, 'completionratinggroup', get_string('completionratinggroup', 'peerassessment'), [' '], false);
+        // $mform->addHelpButton('completionratingsgroup', array('completion', get_string('completionratings', 'peerassessment'), 'peerassessment'));
 
         $mform->disabledIf('completionrating', 'completionratingenabled', 'notchecked');
-        return array('completionratinggroup');
+        return ['completionratinggroup'];
     }
 
     function completion_rule_enabled($data) {
-        return (!empty($data['completionratingenabled']) && $data['completionrating']!=0);
+        return (!empty($data['completionratingenabled']) && $data['completionrating'] != 0);
     }
 }

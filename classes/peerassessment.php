@@ -1,24 +1,40 @@
 <?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
 namespace mod_peerassessment;
-use mod_peerassessment\exception;
-use mod_peerassessment\exception\security_exception;
+use core\context\module;
+use mod_peerassessment\event\rating_created;
+use mod_peerassessment\event\rating_deleted;
+use mod_peerassessment\event\rating_updated;
 use mod_peerassessment\exception\invalid_rating_exception;
 use mod_peerassessment\exception\multiplecomments_exception;
+use mod_peerassessment\rating\ratingelement;
+use moodle_exception;
+use stdClass;
+
 /**
  * Manages all of the responses and calculation of peer assessment ratings
  * for a particular group.
  * @author igs03102
  *
+ * @package mod_peerassessment
  */
 class peerassessment {
-
-    const RATE_ALL_GROUPS = 1;
-    const RATE_ANY_GROUP = 2;
-    /**
-     * Peer Assessment Instance that this Peer Assessment is associated with.
-     * @var stdClass
-     */
-    private $instance;
+    public const RATE_ALL_GROUPS = 1;
+    public const RATE_ANY_GROUP = 2;
     /**
      * ID of the group that the Peer assessment is recorded fo
      * @var group
@@ -40,11 +56,13 @@ class peerassessment {
      * Instantiate a Peer Assessment.
      * @param stdClass $instance A PeerAssessment DB Activity instance.
      */
-    public function __construct($instance, $groupid) {
+    public function __construct(/**
+     * Peer Assessment Instance that this Peer Assessment is associated with.
+     */
+    private $instance, $groupid) {
         global $DB;
-        $this->instance = $instance;
         if (!$group = groups_get_group($groupid)) {
-            throw new \moodle_exception('unabletoloadgroups', 'peerassessment');
+            throw new moodle_exception('unabletoloadgroups', 'peerassessment');
         }
         $this->group = $group;
     }
@@ -68,20 +86,20 @@ class peerassessment {
         global $DB;
         peerassessment_trace("Loading Ratings for PA: {$this->instance->id}, group {$this->group->id}", DEBUG_DEVELOPER);
         $memberids = array_keys($this->get_members());
-    
+
         if (empty($memberids)) {
             peerassessment_trace("No members found for group {$this->group->id}", DEBUG_DEVELOPER);
-            $this->ratings = array();
+            $this->ratings = [];
             return $this->ratings;
         }
-        peerassessment_trace("Member ids: ". implode(',', $memberids), DEBUG_DEVELOPER);
-        list($uselect, $uparams) = $DB->get_in_or_equal($memberids);
+        peerassessment_trace("Member ids: " . implode(',', $memberids), DEBUG_DEVELOPER);
+        [$uselect, $uparams] = $DB->get_in_or_equal($memberids);
         $select = "userid {$uselect} AND groupid = ? AND peerassessment = ?";
-        $params = array_merge($uparams, array($this->group->id, $this->instance->id));
+        $params = array_merge($uparams, [$this->group->id, $this->instance->id]);
 
         $dbratings = $DB->get_records_select('peerassessment_ratings', $select, $params);
 
-        $tmpratings = array();
+        $tmpratings = [];
         foreach ($dbratings as $r) {
             $key = "{$r->userid}:{$r->ratedby}";
             if (!isset($tmpratings[$key])) {
@@ -113,13 +131,13 @@ class peerassessment {
      */
     public function get_myratings($userid) {
         global $DB;
-        $myratings = $DB->get_records('peerassessment_ratings', array(
+        $myratings = $DB->get_records('peerassessment_ratings', [
             'peerassessment' => $this->instance->id,
             'ratedby' => $userid,
-            'groupid' => $this->group->id
-        ));
+            'groupid' => $this->group->id,
+        ]);
 
-        $o = array();
+        $o = [];
         foreach ($myratings as $r) {
             $o[$r->userid] = $r;
         }
@@ -130,10 +148,10 @@ class peerassessment {
      * @return \mod_peerassessment\unknown
      */
     public function get_members() {
-        if (!isset($this->members)) {
+        if ($this->members === null) {
             peerassessment_trace("Loading members", DEBUG_DEVELOPER);
             $this->members = groups_get_members($this->group->id);
-            peerassessment_trace(count($this->members) .' members loaded');
+            peerassessment_trace(count($this->members) . ' members loaded');
         }
         return $this->members;
     }
@@ -146,31 +164,31 @@ class peerassessment {
     private $dbratings;
 
     /**
-     * 
+     *
      * @throws dml_exception
      */
     public function save_ratings() {
         global $DB;
-        $rating_transaction = $DB->start_delegated_transaction();
-        $isUpdate = false;
-        $dbRatingRecords = [];
+        $ratingtransaction = $DB->start_delegated_transaction();
+        $isupdate = false;
+        $dbratingrecords = [];
         if (!empty($this->dbratings)) {
             foreach ($this->dbratings as $r) {
                 $this->validate_rating($r);
                 if (empty($r->id)) {
                     peerassessment_trace('Inserting new rating', DEBUG_DEVELOPER);
                     $r->id = $DB->insert_record('peerassessment_ratings', $r);
-                    $isUpdate = $isUpdate & false;
+                    $isupdate &= false;
                 } else {
                     peerassessment_trace('Updating existing rating', DEBUG_DEVELOPER);
-                    $isUpdate = $isUpdate & true;
+                    $isupdate &= true;
                     $DB->update_record('peerassessment_ratings', $r);
                 }
                 $key = "{$r->ratedby}:{$r->userid}";
                 $this->ratings[$key] = $r;
             }
         }
-        if (isset($this->dbcomment)) {
+        if ($this->dbcomment !== null) {
 /*             if (debugging("Student comment is set",  DEBUG_DEVELOPER)) {
                 var_dump($this->dbcomment);
                 //die();
@@ -178,34 +196,33 @@ class peerassessment {
  */
             if (empty($this->dbcomment->id)) {
                 $this->dbcomment->id = $DB->insert_record('peerassessment_comments', $this->dbcomment);
-                $isUpdate = $isUpdate & false;
+                $isupdate &= false;
             } else {
                 $DB->update_record('peerassessment_comments', $this->dbcomment);
-                $isUpdate = $isUpdate & true;
+                $isupdate &= true;
             }
         }
-        $rating_transaction->allow_commit();
+        $ratingtransaction->allow_commit();
         $cm = get_coursemodule_from_instance('peerassessment', $this->instance->id);
-        $context = \context_module::instance($cm->id);
+        $context = module::instance($cm->id);
         // Record that ratings were made!
         $eventdata = [
                 'objectid' => $this->instance->id,
                 'context' => $context,
-                'courseid' => $this->instance->course
+                'courseid' => $this->instance->course,
         ];
 
-        if ($isUpdate) {
-            $event = \mod_peerassessment\event\rating_updated::create($eventdata);
+        if ($isupdate) {
+            $event = rating_updated::create($eventdata);
         } else {
-            $event = \mod_peerassessment\event\rating_created::create($eventdata);
-
+            $event = rating_created::create($eventdata);
         }
         if (!empty($this->dbratings)) {
             foreach ($this->dbratings as $dbrating) {
                 $event->add_record_snapshot('peerassessment_ratings', $dbrating);
             }
         }
-        if (isset($this->dbcomment)) {
+        if ($this->dbcomment !== null) {
             $event->add_record_snapshot('peerassessment_comments', $this->dbcomment);
         }
         $event->trigger();
@@ -215,7 +232,7 @@ class peerassessment {
         peerassessment_update_grades($this->instance);
     }
     public function clear_rating_queue() {
-        $this->dbratings = array(); // reset the items waiting for update / insert.
+        $this->dbratings = []; // reset the items waiting for update / insert.
         $this->dbcomment = null;
     }
     /**
@@ -234,7 +251,7 @@ class peerassessment {
             $ratedbyuserid = $USER->id;
         };
 
-        if (!isset($this->ratings)) {
+        if ($this->ratings === null) {
             peerassessment_trace("Ratings not yet loaded", DEBUG_DEVELOPER);
             $this->get_ratings();
         }
@@ -246,12 +263,11 @@ class peerassessment {
             $r = $this->ratings[$key];
         } else {
             peerassessment_trace("Rating not found for {$key}", DEBUG_DEVELOPER);
-            $r = new \stdClass();
+            $r = new stdClass();
             $r->peerassessment = $this->instance->id;
             $r->userid = $userid;
             $r->ratedby = $ratedbyuserid;
             $r->groupid = $this->group->id;
-
         }
         $r->rating = $value;
         $r->timemodified = time();
@@ -266,31 +282,31 @@ class peerassessment {
      */
     public function delete_ratings($byuserid) {
         global $DB, $USER;
-        $ratings = $DB->get_records('peerassessment_ratings', array(
+        $ratings = $DB->get_records('peerassessment_ratings', [
                 'peerassessment' => $this->instance->id,
                 'ratedby' => $byuserid,
-                'groupid' => $this->group->id
-        ));
-        $DB->delete_records('peerassessment_ratings', array(
+                'groupid' => $this->group->id,
+        ]);
+        $DB->delete_records('peerassessment_ratings', [
             'peerassessment' => $this->instance->id,
             'ratedby' => $byuserid,
-            'groupid' => $this->group->id
-        ));
+            'groupid' => $this->group->id,
+        ]);
         unset($this->ratings);
         // We should remove the comment too!
 
         // Log this occurence.
         $cm = get_coursemodule_from_instance('peerassessment', $this->instance->id);
-        $context = \context_module::instance($cm->id);
+        $context = module::instance($cm->id);
         $eventdata = [
                 'contextid' => $context->id,
                 'userid' => $USER->id,
                 'relateduserid' => $byuserid,
                 'other' => [
-                        'groupid' => $this->group->id
-                ]
+                        'groupid' => $this->group->id,
+                ],
         ];
-        $event = \mod_peerassessment\event\rating_deleted::create($eventdata);
+        $event = rating_deleted::create($eventdata);
         foreach ($ratings as $deleted) {
             $event->add_record_snapshot('peerassessment_ratings', $deleted);
         }
@@ -304,25 +320,30 @@ class peerassessment {
     public function validate_rating($rating) {
         // Check that the person doing the rating is a member of the group.
         if (!in_array($rating->ratedby, array_keys($this->get_members()))) {
-            throw new invalid_rating_exception('notamemberofgroup_warning', 'peerassessment', '',
-                (object)array(
+            throw new invalid_rating_exception(
+                'notamemberofgroup_warning',
+                'peerassessment',
+                '',
+                (object)[
                         'affecteduserid' => $rating->ratedby,
                         'memberids' => array_keys($this->get_members()),
-                        'groupid' => $this->group->id
-                )
+                        'groupid' => $this->group->id,
+                ]
             );
         }
 
         // Check that the person being rated is a member of the group.
         if (!in_array($rating->userid, array_keys($this->get_members()))) {
-            throw new invalid_rating_exception('notamemberofgroup_warning', 'peerassessment', '',
-                (object)array(
+            throw new invalid_rating_exception(
+                'notamemberofgroup_warning',
+                'peerassessment',
+                '',
+                (object)[
                         'affecteduserid' => $rating->userid,
                         'memberids' => array_keys($this->get_members()),
-                        'groupid' => $this->group->id
-                )
+                        'groupid' => $this->group->id,
+                ]
             );
-
         }
 
         // TODO check that rating is a valid value on the scale / points
@@ -336,23 +357,27 @@ class peerassessment {
     public function comment($userid, $commenttext) {
         global $DB;
         // Save the comment.
-        $comments = $DB->get_records('peerassessment_comments', array(
+        $comments = $DB->get_records(
+            'peerassessment_comments',
+            [
                 'userid' => $userid,
                 'groupid' => $this->group->id,
-                'peerassessment' => $this->instance->id
-        ),
-                'id ASC'
-                );
+                'peerassessment' => $this->instance->id,
+            ],
+            'id ASC'
+        );
         $commentcount = count($comments);
-        $comment = new \stdClass();
+        $comment = new stdClass();
 
         if ($commentcount > 1) {
-            //debugging("{$commentcount} comments found for {$userid} in peer assessment activity id {$this->instance->id}", DEBUG_DEVELOPER);
+            // debugging("{$commentcount} comments found for {$userid} in peer assessment activity id {$this->instance->id}", DEBUG_DEVELOPER);
             // we have an interesting issue    of multiple previous comments
-            //print_error('multiplecommentsfounderror', 'mod_peerassessment', ['count' => $commentcount, 'userid' => $userid, 'instanceid' => $this->instance->id]);
+            // print_error('multiplecommentsfounderror', 'mod_peerassessment', ['count' => $commentcount, 'userid' => $userid, 'instanceid' => $this->instance->id]);
             throw new multiplecomments_exception(
-                    $commentcount, $userid, $this->instance->id
-                );
+                $commentcount,
+                $userid,
+                $this->instance->id
+            );
         } else if ($commentcount == 1) {
             // We have exactly 1 previous comment (lets update it).
             $comment = array_values($comments)[0];
@@ -382,20 +407,17 @@ class peerassessment {
         if ($userid === false) {
             $userid = $USER->id;
         }
-        if (!isset($this->comments)) {
-            $comments = $DB->get_records('peerassessment_comments', array(
+        if ($this->comments === null) {
+            $comments = $DB->get_records('peerassessment_comments', [
                 'peerassessment' => $this->instance->id,
-                'groupid' => $this->group->id
-            ));
-            $this->comments = array();
-            foreach ($comments as $cid=>$c) {
+                'groupid' => $this->group->id,
+            ]);
+            $this->comments = [];
+            foreach ($comments as $cid => $c) {
                 $this->comments[$c->userid] = $c;
             }
         }
-        if (isset($this->comments[$userid])) {
-            return $this->comments[$userid];
-        }
-        return null;
+        return $this->comments[$userid] ?? null;
     }
 
     /**
@@ -406,15 +428,12 @@ class peerassessment {
      */
     public function has_rated($touserid) {
         global $DB;
-        $given = $DB->count_records('peerassessment_ratings', array(
+        $given = $DB->count_records('peerassessment_ratings', [
             'peerassessment' => $this->instance->id,
             'ratedby' => $touserid,
-            'groupid' => $this->group->id
-        ));
-        if ($given != 0) {
-            return true;
-        }
-        return false;
+            'groupid' => $this->group->id,
+        ]);
+        return $given != 0;
     }
     /**
      * Get the average rating for a given student.
@@ -426,7 +445,7 @@ class peerassessment {
         if (empty($memberids)) {
             return null;
         }
-        list($uselect, $uparams) = $DB->get_in_or_equal($memberids);
+        [$uselect, $uparams] = $DB->get_in_or_equal($memberids);
         $sql = "SELECT AVG(rating) AS average
             FROM {peerassessment_ratings} pa
             JOIN {groups_members} gm ON gm.groupid = pa.groupid
@@ -435,7 +454,7 @@ class peerassessment {
             AND pa.groupid = ?
             AND pa.ratedby {$uselect}";
 
-        $params = array($this->instance->id, $userid, $this->group->id);
+        $params = [$this->instance->id, $userid, $this->group->id];
         $params = array_merge($params, $uparams);
         if (!$includeself) {
             peerassessment_trace('Excluding self', DEBUG_DEVELOPER);
@@ -458,7 +477,7 @@ class peerassessment {
         if (empty($memberids)) {
             return null;
         }
-        list($uselect, $uparams) = $DB->get_in_or_equal($memberids);
+        [$uselect, $uparams] = $DB->get_in_or_equal($memberids);
 
         // Average of ratings given by $userid to users currently in the group.
         $sql = "SELECT AVG(rating) AS average
@@ -468,7 +487,7 @@ class peerassessment {
                 AND pa.groupid = ?
                 AND pa.userid {$uselect}
                 ";
-        $params = array($this->instance->id, $userid, $this->group->id);
+        $params = [$this->instance->id, $userid, $this->group->id];
         $params = array_merge($params, $uparams);
         if (!$includeself) {
             peerassessment_trace('Excluding self', DEBUG_DEVELOPER);
@@ -481,32 +500,31 @@ class peerassessment {
         return $rs->average;
     }
 
-    const RATING_POINTS = 0;
-    const RATING_SCALE = 1;
+    public const RATING_POINTS = 0;
+    public const RATING_SCALE = 1;
     private $scale;
     public function get_rating_method() {
         global $DB;
         $scaleid = -($this->instance->ratingscale);
-        if ($scale = $DB->get_record('scale', array('id' => $scaleid))) {
+        if ($scale = $DB->get_record('scale', ['id' => $scaleid])) {
             $this->scale = $scale;
         }
     }
-    private $RatingMethodType;
+    private $ratingmethodtype;
     /**
      * Returns what sort of rating method is being used
      */
     public function get_rating_method_type() {
         $scaleid = (int)$this->instance->ratingscale;
         if ($scaleid < 0) {
-            return peerassessment::RATING_SCALE;
+            return self::RATING_SCALE;
         } else {
-            return peerassessment::RATING_SCALE;
+            return self::RATING_SCALE;
         }
     }
 
     private $scaleitems;
     public function get_scaleitems() {
-
     }
 
     /**
@@ -514,14 +532,14 @@ class peerassessment {
      * as objects;
      * @param unknown $list
      * @param string $separator
-     * @return \stdClass[]
+     * @return stdClass[]
      */
-    static function make_ratings_for_template_from_list($list, $separator=',') {
-        //$array = array_reverse(explode($separator, $list), true);
+    static function make_ratings_for_template_from_list($list, $separator = ',') {
+        // $array = array_reverse(explode($separator, $list), true);
         $array = explode($separator, $list);
-        $outarray = array();
+        $outarray = [];
         foreach ($array as $key => $item) {
-            $r = new \mod_peerassessment\rating\ratingelement();
+            $r = new ratingelement();
             $r->rating = $key + 1;
             $r->name = $item;
             $outarray[$key] = $r;
@@ -531,13 +549,13 @@ class peerassessment {
     /**
      * Extracts the rater and ratee from a string that fits the form "rating_X|Y"
      * @param unknown $string
-     * @return \mod_peerassessment\rating\ratingelement|NULL
+     * @return ratingelement|NULL
      */
     static function extract_rating_values($key) {
-        if (substr(strtolower($key), 0, 7) == 'rating_') {
-            $target = substr(strtolower($key),7);
-            list ($rater, $ratee) = explode("|",$target);
-            $r = new \mod_peerassessment\rating\ratingelement();
+        if (str_starts_with(strtolower((string) $key), 'rating_')) {
+            $target = substr(strtolower((string) $key), 7);
+             [$rater, $ratee] = explode("|", $target);
+            $r = new ratingelement();
             $r->rater = $rater;
             $r->ratee = $ratee;
             return $r;
