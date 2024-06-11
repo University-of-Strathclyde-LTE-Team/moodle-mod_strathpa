@@ -142,7 +142,7 @@ if ($data) {
             if ($completion->is_enabled($cm) && $pa->completionrating) {
                 $completion->update_state($cm, COMPLETION_COMPLETE);
             }
-            peerassessment_update_grades($pa, $USER->id);
+            //peerassessment_update_grades($pa, $USER->id);   // This is redundant as its done in save_ratings();
             redirect(new moodle_url('/mod/peerassessment/view.php', ['id' => $id, 'groupid' => $groupid, 'mode' => $mode]));
             exit();
         } else {
@@ -471,9 +471,9 @@ if ($group) {
     $myratings = $painstance->get_myratings($USER->id);
     $tdata['averagerating_given'] = [];
 
-    // Ouput data about the current user's ratings that they've made
+    // Output data about the current user's ratings that they've made.
     $tdata['myratings'] = [];
-    // var_dump($scaleitems);
+
     foreach ($painstance->get_members() as $mid => $member) {
         $r = [
             'userid' => $member->id,
@@ -485,7 +485,6 @@ if ($group) {
         if ($scaleid < 0 && isset($r['rating'])) {
             peerassessment_trace("Displaying rating scale name");
             $scalekey = ($r['rating']) - 1;
-            // debugging("Rating {$r['rating']}, Scale key:{$scalekey}: ".$scaleitems[$scalekey]->name);
             $r['rating'] = get_string(
                 'scaledisplayformat',
                 'peerassessment',
@@ -511,7 +510,6 @@ if ($group) {
                 ]
             );
         }
-        // $scaleitems[$averagescalekey]->name. " ({$avgiven})";
     }
 }
 
@@ -559,7 +557,6 @@ if ($mode == MOD_PEERASSESSMENT_MODE_REPORT) {
     report_viewed::create([
         'contextid' => $context->id,
         'objectid' => $pa->id,
-        // 'objecttable' =>
         'other' => [
                 'groupid' => $groupid,
         ],
@@ -567,9 +564,7 @@ if ($mode == MOD_PEERASSESSMENT_MODE_REPORT) {
     $USER->ajax_updatable_user_prefs['mod_peerassessment/showtransposewarning'] = true;
     $tdata['showtransposewarning'] = get_user_preferences('mod_peerassessment/showtransposewarning', true) !== "false";
     echo $OUTPUT->render_from_template("mod_peerassessment/report", $tdata);
-} /*elseif ($mode == MOD_PEERASSESSMENT_MODE_VIEW_SINGLE) {
-
-} */else {
+} else {
     course_module_viewed::create([
             'contextid' => $context->id,
             'objectid' => $pa->id,
