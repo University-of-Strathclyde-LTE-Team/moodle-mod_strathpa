@@ -1,0 +1,12 @@
+# Peer Assessment Plugin for Moodle
+This is a *very* simple plugin that allows group members to rate other members of their group against
+a criteria that is defined by a Teacher.
+
+## Potential Use Cases
+### Peer Review / Group Harmony
+This was the original case for this tool. Students could use an instance of the activity that
+was associated with a group activity (e.g. assignment) to report on contribution to the activity
+and any issues they feel arose.
+
+Teachers can use the ratings from all group members to determine if there was some form of internal
+group issue.
