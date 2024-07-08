@@ -57,8 +57,8 @@ class peerassessment {
      * @param stdClass $instance A PeerAssessment DB Activity instance.
      */
     public function __construct(/**
-     * Peer Assessment Instance that this Peer Assessment is associated with.
-     */
+                                 * Peer Assessment Instance that this Peer Assessment is associated with.
+                                 */
     private $instance, $groupid) {
         global $DB;
         if (!$group = groups_get_group($groupid)) {
@@ -189,11 +189,11 @@ class peerassessment {
             }
         }
         if ($this->dbcomment !== null) {
-/*             if (debugging("Student comment is set",  DEBUG_DEVELOPER)) {
+            /*             if (debugging("Student comment is set",  DEBUG_DEVELOPER)) {
                 var_dump($this->dbcomment);
                 //die();
             }
- */
+            */
             if (empty($this->dbcomment->id)) {
                 $this->dbcomment->id = $DB->insert_record('peerassessment_comments', $this->dbcomment);
                 $isupdate &= false;

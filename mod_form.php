@@ -39,8 +39,8 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $this->standard_intro_elements(get_string('introduction', 'peerassessment'));
         /* $mform->addElement('header', 'additionalinfo', get_string('additionalinfoheader', 'peerassessment'));
         $mform->addElement('html', get_string('additionalinfo', 'peerassessment'));
- */
-        $mform->addElement('header','pagradetypeheader',
+        */
+        $mform->addElement('header', 'pagradetypeheader',
             get_string('pagradetypeheader',
             'mod_peerassessment')
         );

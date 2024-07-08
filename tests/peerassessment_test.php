@@ -237,7 +237,6 @@ class peerassessment_test extends advanced_testcase {
 
         // TODO Should really have a test case that does something in the middle of the 2 extremes.
 
-
                     // Because we know that we're going to make debugging calls!
     }
 

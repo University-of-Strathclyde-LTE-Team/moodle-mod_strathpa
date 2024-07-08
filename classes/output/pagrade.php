@@ -104,7 +104,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends MoodleQuickForm_group {
         $scales = get_scales_menu($COURSE->id);
         $langscale = get_string('pagradetypescale', 'mod_peerassessment');
         $scaleselect = $this->createFormElement('select', 'pagrade_scale', $langscale, $scales, $attributes);
-// @\MoodleQuickForm::createElement('select', 'pagrade_scale', $langscale, $scales, $attributes);
+        // @\MoodleQuickForm::createElement('select', 'pagrade_scale', $langscale, $scales, $attributes);
         $scaleselect->setHiddenLabel = false;
         $scaleselectid = $this->generate_pagrade_subelement_id('pagrade_scale');
         $scaleselect->updateAttributes(['id' => $scaleselectid]);
@@ -112,7 +112,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends MoodleQuickForm_group {
         // Maximum grade textbox.
         $langmaxgrade = get_string('pagrademaxgrade', 'mod_peerassessment');
         $maxgrade = $this->createFormElement('text', 'pagrade_point', $langmaxgrade, []);
-// @\MoodleQuickForm::createElement('text', 'pagrade_point', $langmaxgrade, array());
+        // @\MoodleQuickForm::createElement('text', 'pagrade_point', $langmaxgrade, array());
         $maxgrade->setHiddenLabel = false;
         $maxgradeid = $this->generate_pagrade_subelement_id('pagrade_point');
         $maxgrade->updateAttributes(['id' => $maxgradeid]);
@@ -134,24 +134,24 @@ class pagrade /* MoodleQuickForm_pagrade */ extends MoodleQuickForm_group {
         // Grade type select box.
         $label = html_writer::tag('label', $typeselect->getLabel(), ['for' => $typeselect->getAttribute('id')]);
 
-//        $this->_elements[] = $this->createFormElement('static', 'gradetypelabel', '', '&nbsp;' . $label);
+        // $this->_elements[] = $this->createFormElement('static', 'gradetypelabel', '', '&nbsp;' . $label);
         $this->_elements[] = $typeselect; // Index: 0.
-//        $this->_elements[] = $this->createFormElement('static', 'gradetypespacer', '', '<br />');
+        // $this->_elements[] = $this->createFormElement('static', 'gradetypespacer', '', '<br />');
 
         // Grade scale select box.
         $label = html_writer::tag('label', $scaleselect->getLabel(), ['for' => $scaleselectid]);
-//        $this->_elements[] = $this->createFormElement('static', 'scalelabel', '', $label);
+        // $this->_elements[] = $this->createFormElement('static', 'scalelabel', '', $label);
         $this->_elements[] = $scaleselect; // Index: 1.
-//        $this->_elements[] = $this->createFormElement('static', 'scalespacer', '', '<br />');
+        // $this->_elements[] = $this->createFormElement('static', 'scalespacer', '', '<br />');
 
         // Maximum grade textbox.
         $label = html_writer::tag('label', $maxgrade->getLabel(), ['for' => $maxgradeid]);
-//        $this->_elements[] = $this->createFormElement('static', 'pointlabel', '', $label);
+        // $this->_elements[] = $this->createFormElement('static', 'pointlabel', '', $label);
         $this->_elements[] = $maxgrade; // Index: 2.
-//        $this->_elements[] = $this->createFormElement('static', 'pointspacer', '', '<br />');
+        // $this->_elements[] = $this->createFormElement('static', 'pointspacer', '', '<br />');
 
-//        $this->_helpbutton = $OUTPUT->help_icon('ratingscale', "peerassessment");//, $linktext, $a);
-//        $this->addHelpButton($typeselect->getLabel(), 'ratingscale', 'peerassessment');
+        // $this->_helpbutton = $OUTPUT->help_icon('ratingscale', "peerassessment");//, $linktext, $a);
+        // $this->addHelpButton($typeselect->getLabel(), 'ratingscale', 'peerassessment');
     }
 
     /**
@@ -323,12 +323,12 @@ class pagrade /* MoodleQuickForm_pagrade */ extends MoodleQuickForm_group {
                         } else if ($value > 0) {
                             $this->_elements[0]->setValue('point');
                             $this->_elements[2]->setValue($value);
-//                            $this->_elements[5]->setValue($value);
+                            // $this->_elements[5]->setValue($value);
                         }
                     } else {
                         $this->_elements[0]->setValue('none');
                         $this->_elements[2]->setValue('');  // Max Grade
-//                        $this->_elements[5]->setValue('');
+                        // $this->_elements[5]->setValue('');
                     }
                 }
                 break;
