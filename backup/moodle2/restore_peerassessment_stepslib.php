@@ -1,7 +1,22 @@
 <?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
 class restore_peerassessment_activity_structure_step extends restore_activity_structure_step {
     protected function define_structure() {
-        $paths = array();
+        $paths = [];
         $userinfo = $this->get_setting_value('userinfo');
         $paths[] = new restore_path_element('peerassessment', '/activity/peerassessment');
         if ($userinfo) {
@@ -52,7 +67,7 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
             $data->groupid = $this->get_mappingid('group', $data->groupid);
         }
 
-        //$data->timemodified = $this->apply_date_offset($data->modified)    // TODO concerns about changing this!
+        // $data->timemodified = $this->apply_date_offset($data->modified)    // TODO concerns about changing this!
         $newitemid = $DB->insert_record('peerassessment_ratings', $data);
         $this->set_mapping('peerassessment_rating', $oldid, $newitemid);
     }
@@ -66,11 +81,10 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         if ($data->userid > 0) {
             $data->userid = $this->get_mappingid('user', $data->userid);
         }
-        //$data->timemodified = $this->apply_date_offset($data->modified)    // TODO concerns about changing this!
+        // $data->timemodified = $this->apply_date_offset($data->modified)    // TODO concerns about changing this!
         $newitemid = $DB->insert_record('peerassessment_comments', $data);
         $this->set_mapping('peerassessment_rating', $oldid, $newitemid);
     }
     protected function after_execute() {
-
     }
 }

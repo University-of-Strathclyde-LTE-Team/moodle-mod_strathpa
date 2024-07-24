@@ -1,17 +1,40 @@
 <?php
-use mod_peerassessment\exception\multiplecomments_exception;
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+use core\context\course;
+use mod_peerassessment\exception\invalid_rating_exception;
+use mod_peerassessment\peerassessment;
+
 /**
  *
  * @author igs03102
  * @group mod_peerassessment
+ * @package mod_peerassessment
  */
-class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
-
-    protected $testCourse;
-    protected $testUsers;
-    protected $testGroups;
-    protected $emptyGroup;
-    protected $testPa;
+class peerassessment_test extends advanced_testcase {
+    public $testCourse;
+    public $testGroups;
+    public $testUsers;
+    public $emptyGroup;
+    public $testPa;
+    protected $testcourse;
+    protected $testusers;
+    protected $testgroups;
+    protected $emptygroup;
+    protected $testpa;
     /**
      * SetUp test baseline
      *
@@ -24,52 +47,50 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
      * @see PHPUnit_Framework_TestCase::setUp()
      */
     protected function setUp(): void {
-        $this->testCourse =  $this->getDataGenerator()->create_course();
-        $this->testGroups = array();
-        for($i = 0; $i < 2; $i++ ) {
-            $this->testGroups[] = $this->getDataGenerator()->create_group(array('courseid' => $this->testCourse->id));
+        $this->testCourse = $this->getDataGenerator()->create_course();
+        $this->testGroups = [];
+        for ($i = 0; $i < 2; $i++) {
+            $this->testGroups[] = $this->getDataGenerator()->create_group(['courseid' => $this->testCourse->id]);
         }
-        $this->testUsers = array();
+        $this->testUsers = [];
         $memberlimit = 5;
         $mcount = 0;
         $gindex = 0;
         $group = $this->testGroups[$gindex];
-        for($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < 10; $i++) {
             $u = $this->getDataGenerator()->create_user();
             $this->testUsers[] = $u;
             $this->getDataGenerator()->enrol_user($u->id, $this->testCourse->id);
             if ($mcount < $memberlimit) {
-
-                $result = $this->getDataGenerator()->create_group_member(array(
+                $result = $this->getDataGenerator()->create_group_member([
                     'userid' => $u->id,
-                    'groupid' => $group->id
-                ));
-                $this->assertTrue($result,'Failed to create group member');
+                    'groupid' => $group->id,
+                ]);
+                $this->assertTrue($result, 'Failed to create group member');
                 $mcount++;
-
             } else {
                 $mcount = 1;
                 $gindex++;
                 $group = $this->testGroups[$gindex];
-                $result = $this->getDataGenerator()->create_group_member(array(
+                $result = $this->getDataGenerator()->create_group_member([
                         'userid' => $u->id,
-                        'groupid' => $group->id
-                ));
-                $this->assertTrue($result,'Failed to create group member');
+                        'groupid' => $group->id,
+                ]);
+                $this->assertTrue($result, 'Failed to create group member');
             }
         }
         $this->assertEquals(10, count($this->testUsers), 'There should be 10 test users');
         $this->assertEquals(2, count($this->testGroups), 'There should be 2 test groups');
-        foreach($this->testGroups as $g) {
+        foreach ($this->testGroups as $g) {
             $gms = groups_get_members($g->id);
-            $this->assertEquals(5, count($gms), 'There should be 5 members in each group:' .$g->id. $g->name);
+            $this->assertEquals(5, count($gms), 'There should be 5 members in each group:' . $g->id . $g->name);
         }
 
-        $this->emptyGroup = $this->getDataGenerator()->create_group(array('courseid' => $this->testCourse->id));
+        $this->emptyGroup = $this->getDataGenerator()->create_group(['courseid' => $this->testCourse->id]);
         $this->testGroups[] = $this->emptyGroup;
         $this->assertEquals(3, count($this->testGroups), 'There should be 3 test groups (1 with no members).');
 
-        $this->testPa = $this->getDataGenerator()->create_module('peerassessment', array('course' => $this->testCourse->id, 'groupmode' => SEPARATEGROUPS));
+        $this->testPa = $this->getDataGenerator()->create_module('peerassessment', ['course' => $this->testCourse->id, 'groupmode' => SEPARATEGROUPS]);
     }
     /**
      * Test the pushing of grades to the grade book.
@@ -82,8 +103,8 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
      */
     public function test_gradebook() {
         $this->resetAfterTest(true);
-        $expectedGrade = "1.00000"; // Moodle grades to 5 decimal places.
-        $this->gradebooktest($expectedGrade, 1);
+        $expectedgrade = "1.00000"; // Moodle grades to 5 decimal places.
+        $this->gradebooktest($expectedgrade, 1);
     }
     /**
      * Test the pushing of grades to the grade book.
@@ -96,8 +117,8 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
      */
     public function test_gradebook2() {
         $this->resetAfterTest(true);
-        $expectedGrade = "5.00000"; // Moodle grades to 5 decimal places.
-        $this->gradebooktest($expectedGrade, 5);
+        $expectedgrade = "5.00000"; // Moodle grades to 5 decimal places.
+        $this->gradebooktest($expectedgrade, 5);
     }
 
     /**
@@ -107,34 +128,35 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
      * @param string $expected String grade value expected (moodle grades held to 5 decimal places).
      * @param int $rating Value that each student will rate each other student.
      */
-    private function gradebooktest($expectedGrade, $rating) {
+    private function gradebooktest($expectedgrade, $rating) {
         // Generate some ratings
         global $DB;
 
-        $instance = $DB->get_record('peerassessment', array('id' => $this->testPa->id));
+        $instance = $DB->get_record('peerassessment', ['id' => $this->testPa->id]);
         $group = $this->testGroups[0];    // use the 1st group
-        $pai = new \mod_peerassessment\peerassessment($instance, $group->id);
+        $pai = new peerassessment($instance, $group->id);
         // For first group everyone rates everyone "1"
-        foreach($pai->get_members() as $mid => $member1) {
-            foreach($pai->get_members() as $mid2 => $member2) {
+        foreach ($pai->get_members() as $mid => $member1) {
+            foreach ($pai->get_members() as $mid2 => $member2) {
                 $pai->rate($mid2, $rating, $mid);
             }
         }
         $pai->save_ratings();
 
         // Check ratings have appeared in grade book.
-        foreach($pai->get_members() as $mid => $member) {
-            $grades = grade_get_grades($this->testCourse->id,
-                    'mod',
-                    'peerassessment',
-                    $instance->id,
-                    $mid
+        foreach ($pai->get_members() as $mid => $member) {
+            $grades = grade_get_grades(
+                $this->testCourse->id,
+                'mod',
+                'peerassessment',
+                $instance->id,
+                $mid
             );
             $gradeitem = array_pop($grades->items);
             $this->assertEquals('peerassessment', $gradeitem->itemmodule);
             $this->assertEquals($instance->id, $gradeitem->iteminstance);
             $grade = array_pop($gradeitem->grades);
-            $this->assertEquals($expectedGrade, $grade->grade, "Gradebook value does not match for user {$mid}");
+            $this->assertEquals($expectedgrade, $grade->grade, "Gradebook value does not match for user {$mid}");
         }
     }
 
@@ -153,11 +175,11 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         $groups = [$this->testGroups[0], $this->emptyGroup];
         $this->assertCount(5, groups_get_members($this->testGroups[0]->id));
         $this->assertCount(0, groups_get_members($this->emptyGroup->id));
-        $instance = $DB->get_record('peerassessment', array('id' => $this->testPa->id));
-        foreach($groups as $group) {
-            $pai = new mod_peerassessment\peerassessment($instance, $group->id);
-            foreach($pai->get_members() as $mid=>$member1) {
-                foreach($pai->get_members() as $mid2 => $member2) {
+        $instance = $DB->get_record('peerassessment', ['id' => $this->testPa->id]);
+        foreach ($groups as $group) {
+            $pai = new peerassessment($instance, $group->id);
+            foreach ($pai->get_members() as $mid => $member1) {
+                foreach ($pai->get_members() as $mid2 => $member2) {
                     $pai->rate($mid2, 5, $mid);
                 }
             }
@@ -165,9 +187,9 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         }
 
         // Check ratings have appeared in grade book.
-        $students = get_enrolled_users(context_course::instance($this->testCourse->id));
+        $students = get_enrolled_users(course::instance($this->testCourse->id));
 
-        foreach($students as $sid => $student) {
+        foreach (array_keys($students) as $sid) {
             peerassessment_get_user_grades($instance, $sid);
         }
     }
@@ -183,12 +205,12 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
     public function test_rate() {
         global $DB;
         $this->resetAfterTest(true);
-        $instance = $DB->get_record('peerassessment', array('id' => $this->testPa->id));
+        $instance = $DB->get_record('peerassessment', ['id' => $this->testPa->id]);
         $group = $this->testGroups[0];    // use the 1st group
-        $pai = new \mod_peerassessment\peerassessment($instance, $group->id);
+        $pai = new peerassessment($instance, $group->id);
         // For first group everyone rates everyone "1"
-        foreach($pai->get_members() as $mid => $member1) {
-            foreach($pai->get_members() as $mid2 => $member2) {
+        foreach ($pai->get_members() as $mid => $member1) {
+            foreach ($pai->get_members() as $mid2 => $member2) {
                 $pai->rate($mid2, 1, $mid);
             }
         }
@@ -200,10 +222,10 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         }
 
         $group = $this->testGroups[1];    // Use the 2nd group.
-        $pai = new \mod_peerassessment\peerassessment($instance, $group->id);
+        $pai = new peerassessment($instance, $group->id);
         // For first group everyone rates everyone "5".
         foreach ($pai->get_members() as $mid => $member1) {
-            foreach($pai->get_members() as $mid2 => $member2) {
+            foreach ($pai->get_members() as $mid2 => $member2) {
                 $pai->rate($mid2, 5, $mid);
             }
         }
@@ -215,7 +237,6 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
 
         // TODO Should really have a test case that does something in the middle of the 2 extremes.
 
-
                     // Because we know that we're going to make debugging calls!
     }
 
@@ -225,10 +246,10 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
     public function test_rate_by_nongroup_user() {
         global $DB;
         $this->resetAfterTest(true);
-        $instance = $DB->get_record('peerassessment', array('id' => $this->testPa->id));
+        $instance = $DB->get_record('peerassessment', ['id' => $this->testPa->id]);
 
         $group = $this->testGroups[1];    // Use the 1st group.
-        $pai = new \mod_peerassessment\peerassessment($instance, $group->id);
+        $pai = new peerassessment($instance, $group->id);
         $randomuser = $this->getDataGenerator()->create_user();
 
         // For first group everyone rates everyone "5".
@@ -237,14 +258,13 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         foreach ($pai->get_members() as $mid => $member1) {
             try {
                 $pai->rate($mid, 5, $randomuser->id);
-            } catch (mod_peerassessment\exception\invalid_rating_exception $e) {
+            } catch (invalid_rating_exception $e) {
                 if ($e->errorcode == 'notamemberofgroup_warning') {
-                   $exceptioncount++;
+                    $exceptioncount++;
                 }
             }
         }
         $this->assertEquals(5, $exceptioncount, "Expected 5 not a member exceptions");
-
     }
     /**
      * Check has_rated() method.
@@ -258,11 +278,11 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         $this->setUser($rater);
         $group = $this->testGroups[0];
 
-        $instance = $DB->get_record('peerassessment', array('id' => $this->testPa->id));
-        $pa = new \mod_peerassessment\peerassessment($instance, $group->id);
+        $instance = $DB->get_record('peerassessment', ['id' => $this->testPa->id]);
+        $pa = new peerassessment($instance, $group->id);
 
-        $hasRated = $pa->has_rated($rater->id);
-        $this->assertFalse($hasRated, "Rater should not have a rating in activity: {$hasRated}");
+        $hasrated = $pa->has_rated($rater->id);
+        $this->assertFalse($hasrated, "Rater should not have a rating in activity: {$hasrated}");
 
         $pa->rate($ratee->id, 1, $rater->id);
 
@@ -271,8 +291,6 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         $pa->save_ratings();
 
         $this->assertTrue($pa->has_rated($rater->id), "Rater should have a rating in activity");
-
-
     }
 
     /**
@@ -281,9 +299,9 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
     public function test_multiplecomments() {
         global $DB;
         $this->resetAfterTest(true);
-        $instance = $DB->get_record('peerassessment', array('id' => $this->testPa->id));
+        $instance = $DB->get_record('peerassessment', ['id' => $this->testPa->id]);
         $group = $this->testGroups[0];    // Use the 1st group.
-        $pai = new \mod_peerassessment\peerassessment($instance, $group->id);
+        $pai = new peerassessment($instance, $group->id);
         $rater = array_values($pai->get_members())[0];
         foreach ($pai->get_members() as $mid2 => $member2) {
             $pai->rate($mid2, 1, $rater->id);
@@ -294,12 +312,12 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         $commentcount = $DB->count_records('peerassessment_comments', [
                 'userid' => $rater->id,
                 'peerassessment' => $pai->get_instance()->id,
-                'groupid' => $group->id
+                'groupid' => $group->id,
         ]);
         $this->assertEquals(1, $commentcount);
 
         $group = $this->testGroups[0];    // Use the 1st group.
-        $pai = new \mod_peerassessment\peerassessment($instance, $group->id);
+        $pai = new peerassessment($instance, $group->id);
         $rater = array_values($pai->get_members())[0];
         foreach ($pai->get_members() as $mid2 => $member2) {
             $pai->rate($mid2, 1, $rater->id);
@@ -310,7 +328,7 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         $commentcount = $DB->count_records('peerassessment_comments', [
                 'userid' => $rater->id,
                 'peerassessment' => $pai->get_instance()->id,
-                'groupid' => $group->id
+                'groupid' => $group->id,
         ]);
         $this->assertEquals(1, $commentcount);
 
@@ -318,7 +336,7 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         $comments = $DB->get_records('peerassessment_comments', [
             'userid' => $rater->id,
             'peerassessment' => $pai->get_instance()->id,
-            'groupid' => $group->id
+            'groupid' => $group->id,
         ]);
         $this->assertEquals(1, count($comments));
         $newcomment = clone(array_values($comments)[0]);
@@ -329,19 +347,19 @@ class mod_peerassessment_peerassessment_testcase extends advanced_testcase {
         $comments = $DB->get_records('peerassessment_comments', [
                 'userid' => $rater->id,
                 'peerassessment' => $pai->get_instance()->id,
-                'groupid' => $group->id
+                'groupid' => $group->id,
         ]);
         $this->assertEquals(2, count($comments));
         // Try to update it
         $this->expectException('\mod_peerassessment\exception\multiplecomments_exception');
         $group = $this->testGroups[0];    // use the 1st group
-        $pai = new \mod_peerassessment\peerassessment($instance, $group->id);
+        $pai = new peerassessment($instance, $group->id);
         $rater = array_values($pai->get_members())[0];
-        foreach($pai->get_members() as $mid2 => $member2) {
+        foreach ($pai->get_members() as $mid2 => $member2) {
             $pai->rate($mid2, 1, $rater->id);
         }
         $commenttext3 = 'test text3';
         $pai->comment($rater->id, $commenttext3);// Should throw an exception
-        //$pai->save_ratings();
+        // $pai->save_ratings();
     }
 }

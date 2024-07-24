@@ -1,5 +1,24 @@
 <?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
 namespace mod_peerassessment\output;
+use HTML_QuickForm_element;
+use html_writer;
+use MoodleQuickForm_group;
+
 // This file is part of Moodle - http://moodle.org/
 //
 // Moodle is free software: you can redistribute it and/or modify
@@ -21,16 +40,15 @@ namespace mod_peerassessment\output;
 * Contains HTML class for a drop down element to select the grade for an activity,
 * used in mod update form
 *
-* @package   core_form
+* @package   mod_peerassessment
 * @copyright 2006 Jamie Pratt <me@jamiep.org>
 * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 */
 
 global $CFG;
 require_once "$CFG->libdir/form/select.php";
-require_once("HTML/QuickForm/element.php");
-require_once($CFG->dirroot.'/lib/form/group.php');
-require_once($CFG->dirroot.'/lib/grade/grade_scale.php');
+require_once($CFG->dirroot . '/lib/form/group.php');
+require_once($CFG->dirroot . '/lib/grade/grade_scale.php');
 
 /**
  * Drop down form element to select the grade
@@ -43,8 +61,7 @@ require_once($CFG->dirroot.'/lib/grade/grade_scale.php');
  * @copyright 2006 Jamie Pratt <me@jamiep.org>
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
-
+class pagrade /* MoodleQuickForm_pagrade */ extends MoodleQuickForm_group {
     /**
      * Constructor
      *
@@ -53,9 +70,9 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
      * @param array $options Options to control the element's display. Not used.
      * @param mixed $attributes Either a typical HTML attribute string or an associative array
      */
-    public function __construct($elementname = null, $elementlabel = null, $options = array(), $attributes = null) {
+    public function __construct($elementname = null, $elementlabel = null, $options = [], $attributes = null) {
         // TODO MDL-52313 Replace with the call to parent::__construct().
-        \HTML_QuickForm_element::__construct($elementname, $elementlabel, $attributes);
+        HTML_QuickForm_element::__construct($elementname, $elementlabel, $attributes);
         $this->_persistantFreeze = true;
         $this->_appendName = true;
         $this->_type = 'pagrade';
@@ -64,21 +81,21 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
     /**
      * Old syntax of class constructor for backward compatibility.
      */
-    public function MoodleQuickForm_pagrade($elementname = null, $elementlabel = null, $options = array(), $attributes = null) {
+    public function moodlequickform_pagrade($elementname = null, $elementlabel = null, $options = [], $attributes = null) {
         self::__construct($elementname, $elementlabel, $options, $attributes);
     }
 
     /**
      * Create elements for this group.
      */
-    public function _createElements() {
-        global $COURSE, $CFG;
+    public function _createelements() {
+        global $COURSE, $CFG, $OUTPUT;
         $attributes = $this->getAttributes();
         if (is_null($attributes)) {
-            $attributes = array();
+            $attributes = [];
         }
 
-        $this->_elements = array();
+        $this->_elements = [];
 
         // Create main elements
         // We have to create the scale and point elements first, as we need their IDs.
@@ -87,50 +104,54 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
         $scales = get_scales_menu($COURSE->id);
         $langscale = get_string('pagradetypescale', 'mod_peerassessment');
         $scaleselect = $this->createFormElement('select', 'pagrade_scale', $langscale, $scales, $attributes);
-//        @\MoodleQuickForm::createElement('select', 'pagrade_scale', $langscale, $scales, $attributes);
+        // @\MoodleQuickForm::createElement('select', 'pagrade_scale', $langscale, $scales, $attributes);
         $scaleselect->setHiddenLabel = false;
         $scaleselectid = $this->generate_pagrade_subelement_id('pagrade_scale');
-        $scaleselect->updateAttributes(array('id' => $scaleselectid));
+        $scaleselect->updateAttributes(['id' => $scaleselectid]);
 
         // Maximum grade textbox.
         $langmaxgrade = get_string('pagrademaxgrade', 'mod_peerassessment');
-        $maxgrade = $this->createFormElement('text', 'pagrade_point', $langmaxgrade, array());
-//@\MoodleQuickForm::createElement('text', 'pagrade_point', $langmaxgrade, array());
+        $maxgrade = $this->createFormElement('text', 'pagrade_point', $langmaxgrade, []);
+        // @\MoodleQuickForm::createElement('text', 'pagrade_point', $langmaxgrade, array());
         $maxgrade->setHiddenLabel = false;
         $maxgradeid = $this->generate_pagrade_subelement_id('pagrade_point');
-        $maxgrade->updateAttributes(array('id' => $maxgradeid));
+        $maxgrade->updateAttributes(['id' => $maxgradeid]);
 
         // Grade type select box.
-        $gradetype = array(
-                //'none' => get_string('pagradetypenone', 'mod_peerassessment'),
+        $gradetype = [
+                // 'none' => get_string('pagradetypenone', 'mod_peerassessment'),
                 'scale' => get_string('pagradetypescale', 'mod_peerassessment'),
                 'point' => get_string('pagradetypepoint', 'mod_peerassessment'),
-        );
+        ];
         $langtype = get_string('pagradetype', 'mod_peerassessment');
         $typeselect = $this->createFormElement('select', 'pagrade_type', $langtype, $gradetype, $attributes, true);
         $typeselect->setHiddenLabel = false;
         $typeselectid = $this->generate_pagrade_subelement_id('pagrade_type');
-        $typeselect->updateAttributes(array('id' => $typeselectid));
+        $typeselect->updateAttributes(['id' => $typeselectid]);
 
         // Add elements.
 
         // Grade type select box.
-        $label = \html_writer::tag('label', $typeselect->getLabel(), array('for' => $typeselect->getAttribute('id')));
-        $this->_elements[] = $this->createFormElement('static', 'gradetypelabel', '', '&nbsp;'.$label);
-        $this->_elements[] = $typeselect;
-        $this->_elements[] = $this->createFormElement('static', 'gradetypespacer', '', '<br />');
+        $label = html_writer::tag('label', $typeselect->getLabel(), ['for' => $typeselect->getAttribute('id')]);
+
+        // $this->_elements[] = $this->createFormElement('static', 'gradetypelabel', '', '&nbsp;' . $label);
+        $this->_elements[] = $typeselect; // Index: 0.
+        // $this->_elements[] = $this->createFormElement('static', 'gradetypespacer', '', '<br />');
 
         // Grade scale select box.
-        $label = \html_writer::tag('label', $scaleselect->getLabel(), array('for' => $scaleselectid));
-        $this->_elements[] = $this->createFormElement('static', 'scalelabel', '', $label);
-        $this->_elements[] = $scaleselect;
-        $this->_elements[] = $this->createFormElement('static', 'scalespacer', '', '<br />');
+        $label = html_writer::tag('label', $scaleselect->getLabel(), ['for' => $scaleselectid]);
+        // $this->_elements[] = $this->createFormElement('static', 'scalelabel', '', $label);
+        $this->_elements[] = $scaleselect; // Index: 1.
+        // $this->_elements[] = $this->createFormElement('static', 'scalespacer', '', '<br />');
 
         // Maximum grade textbox.
-        $label = \html_writer::tag('label', $maxgrade->getLabel(), array('for' => $maxgradeid));
-        $this->_elements[] = $this->createFormElement('static', 'pointlabel', '', $label);
-        $this->_elements[] = $maxgrade;
-        $this->_elements[] = $this->createFormElement('static', 'pointspacer', '', '<br />');
+        $label = html_writer::tag('label', $maxgrade->getLabel(), ['for' => $maxgradeid]);
+        // $this->_elements[] = $this->createFormElement('static', 'pointlabel', '', $label);
+        $this->_elements[] = $maxgrade; // Index: 2.
+        // $this->_elements[] = $this->createFormElement('static', 'pointspacer', '', '<br />');
+
+        // $this->_helpbutton = $OUTPUT->help_icon('ratingscale', "peerassessment");//, $linktext, $a);
+        // $this->addHelpButton($typeselect->getLabel(), 'ratingscale', 'peerassessment');
     }
 
     /**
@@ -140,11 +161,11 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
      * @param bool $notused Not used.
      * @return array Return value for the element, formatted like field name => value.
      */
-    public function exportValue(&$submitvalues, $notused = false) {
+    public function exportvalue(&$submitvalues, $notused = false) {
         global $COURSE;
 
         // Get the values from all the child elements.
-        $vals = array();
+        $vals = [];
         foreach ($this->_elements as $element) {
             $thisexport = $element->exportValue($submitvalues[$this->getName()], true);
             if (!is_null($thisexport)) {
@@ -152,11 +173,11 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
             }
         }
 
-        $type = (isset($vals['pagrade_type'])) ? $vals['pagrade_type'] : 'none';
-        $point = (isset($vals['pagrade_point'])) ? $vals['pagrade_point'] : null;
-        $scale = (isset($vals['pagrade_scale'])) ? $vals['pagrade_scale'] : null;
+        $type = $vals['pagrade_type'] ?? 'none';
+        $point = $vals['pagrade_point'] ?? null;
+        $scale = $vals['pagrade_scale'] ?? null;
         $return = $this->process_value($type, $scale, $point);
-        return array($this->getName() => $return);
+        return [$this->getName() => $return];
     }
 
     /**
@@ -167,7 +188,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
      * @param  string|int $point The value of the point grade textbox.
      * @return int The resulting value
      */
-    protected function process_value($type='none', $scale=null, $point=null) {
+    protected function process_value($type = 'none', $scale = null, $point = null) {
         global $COURSE;
         $val = 0;
         switch ($type) {
@@ -195,7 +216,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
     protected function validate_scale($val) {
         global $COURSE;
         $scales = get_scales_menu($COURSE->id);
-        return (!empty($val) && isset($scales[(int)$val])) ? true : false;
+        return !empty($val) && isset($scales[(int)$val]);
     }
 
     /**
@@ -209,8 +230,8 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
             return false;
         }
         $maxgrade = (int)get_config('core', 'gradepointmax');
-        $isintlike = ((string)(int)$val === $val) ? true : false;
-        return ($isintlike === true && $val > 0 && $val <= $maxgrade) ? true : false;
+        $isintlike = (string)(int)$val === $val;
+        return $isintlike && $val > 0 && $val <= $maxgrade;
     }
 
     /**
@@ -221,21 +242,21 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
      * @param moodleform $caller calling object
      * @return mixed
      */
-    public function onQuickFormEvent($event, $arg, &$caller) {
+    public function onquickformevent($event, $arg, &$caller) {
         switch ($event) {
             case 'createElement':
                 // The first argument is the name.
                 $name = $arg[0];
 
                 // Set disable actions.
-                $caller->disabledIf($name.'[pagrade_scale]', $name.'[pagrade_type]', 'neq', 'scale');
-                $caller->disabledIf($name.'[pagrade_point]', $name.'[pagrade_type]', 'neq', 'point');
+                $caller->disabledIf($name . '[pagrade_scale]', $name . '[pagrade_type]', 'neq', 'scale');
+                $caller->disabledIf($name . '[pagrade_point]', $name . '[pagrade_type]', 'neq', 'point');
 
                 // Set validation rules for the sub-elements belonging to this element.
                 // A handy note: the parent scope of a closure is the function in which the closure was declared.
                 // Because of this using $this is safe despite the closures being called statically.
                 // A nasty magic hack!
-                $checkmaxgrade = function($val) {
+                $checkmaxgrade = function ($val) {
                     // Closure to validate a max points value. See the note above about scope if this confuses you.
                     if (isset($val['pagrade_type']) && $val['pagrade_type'] === 'point') {
                         if (!isset($val['pagrade_point'])) {
@@ -245,7 +266,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
                     }
                     return true;
                 };
-                $checkvalidscale = function($val) {
+                $checkvalidscale = function ($val) {
                     // Closure to validate a scale value. See the note above about scope if this confuses you.
                     if (isset($val['pagrade_type']) && $val['pagrade_type'] === 'scale') {
                         if (!isset($val['pagrade_scale'])) {
@@ -285,7 +306,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
                 if (!is_null($value) && !is_scalar($value)) {
                     // Something unexpected (likely an array of subelement values) has been given - this will be dealt
                     // with somewhere else - where exactly... likely the subelements.
-                    debugging('An invalid value (type '.gettype($value).') has arrived at '.__METHOD__, DEBUG_DEVELOPER);
+                    debugging('An invalid value (type ' . gettype($value) . ') has arrived at ' . __METHOD__, DEBUG_DEVELOPER);
                     break;
                 }
 
@@ -294,18 +315,20 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
                 // with the data first and the subelements called afterwards.
                 // This means that the subelements data (inc const and default values) can be overridden by form code.
                 // So - when we call this code really we can't be sure that will be the end value for the element.
-                if (!empty($this->_elements)) {
+                if ($this->_elements !== []) {
                     if (!empty($value)) {
                         if ($value < 0) {
-                            $this->_elements[1]->setValue('scale');
-                            $this->_elements[4]->setValue(($value * -1));
+                            $this->_elements[0]->setValue('scale'); // Type select
+                            $this->_elements[1]->setValue(($value * -1));   // Scale select
                         } else if ($value > 0) {
-                            $this->_elements[1]->setValue('point');
-                            $this->_elements[7]->setValue($value);
+                            $this->_elements[0]->setValue('point');
+                            $this->_elements[2]->setValue($value);
+                            // $this->_elements[5]->setValue($value);
                         }
                     } else {
-                        $this->_elements[1]->setValue('none');
-                        $this->_elements[7]->setValue('');
+                        $this->_elements[0]->setValue('none');
+                        $this->_elements[2]->setValue('');  // Max Grade
+                        // $this->_elements[5]->setValue('');
                     }
                 }
                 break;
@@ -325,7 +348,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends \MoodleQuickForm_group{
      * @return string
      */
     protected function generate_pagrade_subelement_id($subname) {
-        $gid = str_replace(array('[', ']'), array('_', ''), $this->getName());
-        return clean_param('id_'.$gid.'_'.$subname, PARAM_ALPHANUMEXT);
+        $gid = str_replace(['[', ']'], ['_', ''], $this->getName());
+        return clean_param('id_' . $gid . '_' . $subname, PARAM_ALPHANUMEXT);
     }
 }
