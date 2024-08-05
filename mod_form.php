@@ -37,10 +37,8 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $mform->addRule('name', null, 'required', null, 'client');
 
         $this->standard_intro_elements(get_string('introduction', 'peerassessment'));
-        /* $mform->addElement('header', 'additionalinfo', get_string('additionalinfoheader', 'peerassessment'));
-        $mform->addElement('html', get_string('additionalinfo', 'peerassessment'));
-        */
-        $mform->addElement('header', 'pagradetypeheader',
+
+        $mform->addElement('header','pagradetypeheader',
             get_string('pagradetypeheader',
             'mod_peerassessment')
         );
@@ -116,18 +114,61 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $mform = & $this->_form;
 
         $group = [];
-        $group[] = & $mform->createElement('checkbox', 'completionratingenabled', ' ', get_string('completionrating', 'peerassessment'));
-        $completionoptions = [1 => get_string('ratedallgroups', 'peerassessment'), '2' => get_string('ratedanygroup', 'peerassessment')];
-        $group[] = & $mform->createElement('select', 'completionrating', ' ', $completionoptions);
-        $mform->setType('completionrating', PARAM_INT);
-        $mform->addGroup($group, 'completionratinggroup', get_string('completionratinggroup', 'peerassessment'), [' '], false);
-        // $mform->addHelpButton('completionratingsgroup', array('completion', get_string('completionratings', 'peerassessment'), 'peerassessment'));
+        $group[] = & $mform->createElement(
+                'checkbox',
+                $this->get_suffixed_name('completionratingenabled'),
+                ' ',
+                get_string('completionrating', 'peerassessment')
+        );
+        $completionoptions = [
+                1 => get_string('ratedallgroups', 'peerassessment'),
+                '2' => get_string('ratedanygroup', 'peerassessment')
+        ];
+        $group[] = & $mform->createElement('select', $this->get_suffixed_name('completionrating'), ' ', $completionoptions);
+        $mform->setType($this->get_suffixed_name('completionrating'), PARAM_INT);
+        $mform->addGroup(
+                $group,
+                $this->get_suffixed_name('completionratinggroup'),
+                get_string('completionratinggroup', 'peerassessment'),
+                [' '],
+                false
+        );
 
-        $mform->disabledIf('completionrating', 'completionratingenabled', 'notchecked');
-        return ['completionratinggroup'];
+        $mform->disabledIf($this->get_suffixed_name('completionrating'), $this->get_suffixed_name('completionratingenabled'), 'notchecked');
+        return [$this->get_suffixed_name('completionratinggroup')];
     }
 
     function completion_rule_enabled($data) {
-        return (!empty($data['completionratingenabled']) && $data['completionrating'] != 0);
+        return (
+                !empty($data[$this->get_suffixed_name('completionratingenabled')])
+                &&
+                $data[$this->get_suffixed_name('completionrating')] != 0
+        );
+    }
+
+    /**
+     *
+     * Again why do I have to reproduce this boilerplate guff?!
+     * @param $data
+     * @return void
+     */
+    public function data_postprocessing($data) {
+        parent::data_postprocessing($data);
+        if (!empty($data->completionunlocked)) {
+            if (empty($data->{$this->get_suffixed_name('completionsubmit')})) {
+                $data->{$this->get_suffixed_name('completionsubmit')} = 0 ;
+            }
+        }
+    }
+
+    /**
+     * Adds suffix to fieldname.
+     *
+     * The fact I have to implement this function *every* time offends me, why isn't this in the base class?
+     * @param string $fieldname
+     * @return string
+     */
+    protected function get_suffixed_name(string $fieldname): string {
+        return $fieldname . $this->get_suffix();
     }
 }
