@@ -133,7 +133,7 @@ if ($data) {
         } catch (security_exception $ex) {
             // This is a more serious attempt to bypass things
             throw $ex;
-        } catch (invalid_rating_exception|peerassessment_exception $ex) {
+        } catch (invalid_rating_exception | peerassessment_exception $ex) {
             $exceptions[] = $ex;
         }
         if (empty($exceptions)) {
@@ -142,12 +142,12 @@ if ($data) {
             if ($completion->is_enabled($cm) && $pa->completionrating) {
                 $completion->update_state($cm, COMPLETION_COMPLETE);
             }
-            //peerassessment_update_grades($pa, $USER->id);   // This is redundant as its done in save_ratings();
+            // peerassessment_update_grades($pa, $USER->id);   // This is redundant as its done in save_ratings();
             redirect(new moodle_url('/mod/peerassessment/view.php', ['id' => $id, 'groupid' => $groupid, 'mode' => $mode]));
             exit();
         } else {
             throw new coding_exception('Unable to save ratings', $exceptions);
-// var_dump($exceptions);
+            // var_dump($exceptions);
         }
         // We fall through to displaying the form again
     }

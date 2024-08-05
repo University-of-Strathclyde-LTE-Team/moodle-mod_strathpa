@@ -16,6 +16,7 @@
 
 namespace mod_peerassessment;
 use core\context\module;
+use dml_exception;
 use mod_peerassessment\event\rating_created;
 use mod_peerassessment\event\rating_deleted;
 use mod_peerassessment\event\rating_updated;
@@ -36,8 +37,7 @@ class peerassessment {
     public const RATE_ALL_GROUPS = 1;
     public const RATE_ANY_GROUP = 2;
     /**
-     * ID of the group that the Peer assessment is recorded fo
-     * @var group
+     * ID of the group that the Peer assessment is recorded for.
      */
     private $group;
 
@@ -49,7 +49,6 @@ class peerassessment {
     /**
      * The Ratings recieved by each user (userid) by their peers (ratedby).
      * This is index by the recieving user.
-     * @var unknown
      */
     private $ratings;
     /**
@@ -57,8 +56,8 @@ class peerassessment {
      * @param stdClass $instance A PeerAssessment DB Activity instance.
      */
     public function __construct(/**
-     * Peer Assessment Instance that this Peer Assessment is associated with.
-     */
+                                 * Peer Assessment Instance that this Peer Assessment is associated with.
+                                 */
     private $instance, $groupid) {
         global $DB;
         if (!$group = groups_get_group($groupid)) {
@@ -80,7 +79,6 @@ class peerassessment {
     /**
      * Fetch the ratings for this group's instance (from the DB if necessary);
      * Array is indexed by the *target* of the rating, not who rated them.
-     * @return \mod_peerassessment\unknown
      */
     public function get_ratings() {
         global $DB;
@@ -120,7 +118,7 @@ class peerassessment {
     }
     /**
      * Return the underlying DB record.
-     * @return \mod_peerassessment\stdClass a Peer Assessment database record that was used to instantiate this object.
+     * @return stdClass a Peer Assessment database record that was used to instantiate this object.
      */
     public function get_instance() {
         return $this->instance;
@@ -145,7 +143,6 @@ class peerassessment {
     }
     /**
      * Fetch the members in the Peer Assessment Rating
-     * @return \mod_peerassessment\unknown
      */
     public function get_members() {
         if ($this->members === null) {
@@ -159,7 +156,6 @@ class peerassessment {
     /**
      * Used to hold ratings prior to insertion to DB.
      * This is indexed by rater|ratee so that it should never hold more than 1 rating
-     * @var unknown
      */
     private $dbratings;
 
@@ -189,11 +185,11 @@ class peerassessment {
             }
         }
         if ($this->dbcomment !== null) {
-/*             if (debugging("Student comment is set",  DEBUG_DEVELOPER)) {
+            /*             if (debugging("Student comment is set",  DEBUG_DEVELOPER)) {
                 var_dump($this->dbcomment);
                 //die();
             }
- */
+            */
             if (empty($this->dbcomment->id)) {
                 $this->dbcomment->id = $DB->insert_record('peerassessment_comments', $this->dbcomment);
                 $isupdate &= false;
@@ -243,7 +239,7 @@ class peerassessment {
      * @param int $userid
      * @param unknown $value
      * @param string $ratedbyuserid
-     * @throws \peer_assessment\exception\invalid_rating_exception Thrown if the rating isn't valid (e.g. users aren't in the group);
+     * @throws invalid_rating_exception Thrown if the rating isn't valid (e.g. users aren't in the group);
      */
     public function rate($userid, $value, $ratedbyuserid = false) {
         global $USER, $DB;

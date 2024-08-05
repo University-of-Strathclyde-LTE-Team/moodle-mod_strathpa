@@ -14,6 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+namespace mod_peerassessment;
+
+use advanced_testcase;
 use core\context\module;
 
 /**
@@ -30,7 +33,7 @@ class generator_test extends advanced_testcase {
      */
     public function test_generator() {
         global $DB;
-        $this->resetAfterTest(true);
+        $this->resetAfterTest();
 
         $this->assertEquals(0, $DB->count_records('peerassessment'));
 
@@ -44,7 +47,7 @@ class generator_test extends advanced_testcase {
      */
     public function test_create_instance() {
         global $DB;
-        $this->resetAfterTest(true);
+        $this->resetAfterTest();
 
         $this->assertEquals(0, $DB->count_records('peerassessment'));
         $this->setAdminUser();

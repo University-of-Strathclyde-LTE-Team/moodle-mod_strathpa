@@ -113,7 +113,6 @@ class mod_peerassessment_mod_form extends moodleform_mod {
     function add_completion_rules() {
         $mform = & $this->_form;
 
-
         $group = [];
         $group[] = & $mform->createElement(
                 'checkbox',

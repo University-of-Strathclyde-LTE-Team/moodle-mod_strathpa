@@ -14,9 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+namespace mod_peerassessment;
+
+use advanced_testcase;
 use core\context\course;
 use mod_peerassessment\exception\invalid_rating_exception;
-use mod_peerassessment\peerassessment;
+use moodle_exception;
 
 /**
  *
@@ -236,7 +239,6 @@ class peerassessment_test extends advanced_testcase {
         }
 
         // TODO Should really have a test case that does something in the middle of the 2 extremes.
-
 
                     // Because we know that we're going to make debugging calls!
     }
