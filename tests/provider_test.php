@@ -14,16 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+namespace mod_peerassessment;
+
+use coding_exception;
 use core\context\course;
 use core\context\module;
 use core\context\system;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\writer;
 use core_privacy\tests\provider_testcase;
-use mod_peerassessment\peerassessment;
+use dml_exception;
 use mod_peerassessment\privacy\provider;
-
-// namespace mod_peerassessment\tests;
+use moodle_exception;
+use stdClass;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -39,7 +42,7 @@ class provider_test extends provider_testcase {
     public $testGroups;
     public $testUsers;
     /**
-     * @var \stdClass
+     * @var stdClass
      */
     public $emptyGroup;
     public $testPa;
@@ -100,16 +103,16 @@ class provider_test extends provider_testcase {
                 $this->assertTrue($result, 'Failed to create group member');
             }
         }
-        $this->assertEquals(10, count($this->testUsers), 'There should be 10 test users');
-        $this->assertEquals(2, count($this->testGroups), 'There should be 2 test groups');
+        $this->assertCount(10, $this->testUsers, 'There should be 10 test users');
+        $this->assertCount(2, $this->testGroups, 'There should be 2 test groups');
         foreach ($this->testGroups as $g) {
             $gms = groups_get_members($g->id);
-            $this->assertEquals(5, count($gms), 'There should be 5 members in each group:' . $g->id . $g->name);
+            $this->assertCount(5, $gms, 'There should be 5 members in each group:' . $g->id . $g->name);
         }
 
         $this->emptyGroup = $this->getDataGenerator()->create_group(['courseid' => $this->testCourse->id]);
         $this->testGroups[] = $this->emptyGroup;
-        $this->assertEquals(3, count($this->testGroups), 'There should be 3 test groups (1 with no members).');
+        $this->assertCount(3, $this->testGroups, 'There should be 3 test groups (1 with no members).');
 
         $this->testPa = $this->getDataGenerator()->create_module('peerassessment', ['course' => $this->testCourse->id, 'groupmode' => SEPARATEGROUPS]);
         $this->testPa2 = $this->getDataGenerator()->create_module('peerassessment', ['course' => $this->testCourse->id, 'groupmode' => SEPARATEGROUPS]);
