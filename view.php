@@ -88,7 +88,7 @@ if ($data) {
     require_sesskey();
     if ((!$canrate | $hasexpired) !== 0) {
         // user doesn't hold the capability to rate in this assignment
-        new moodle_exception('cantrate', 'peerassessment');
+        throw new moodle_exception('cantrate', 'peerassessment');
     }
 
     // Validate this
@@ -98,17 +98,17 @@ if ($data) {
     $group = groups_get_group($groupid);
     if (!$group) {
         // Fail as group trying to rate for doesn't exist
-        new moodle_exception('groupdoesnotexist', 'peerassessment');
+        throw new moodle_exception('groupdoesnotexist', 'peerassessment');
     }
     if (!groups_is_member($groupid, $USER->id)) {
-        new moodle_exception('notamemberofgroupspecified', 'peerassessment');
+        throw new moodle_exception('notamemberofgroupspecified', 'peerassessment');
     }
 
     // Construct a PA instance
     $painstance = new peerassessment($pa, $groupid);
     $allowratechange = !$hasexpired & $canrate & groups_is_member($group->id, $USER->id) & $pa->canedit;
     if (($painstance->has_rated($USER->id) & !$allowratechange) !== 0) {
-        new moodle_exception('alreadyrated', 'peerassessment');
+        throw new moodle_exception('alreadyrated', 'peerassessment');
     }
 
     if ($data->rate) {
@@ -163,20 +163,17 @@ if ($delete === 'delete') {
     $group = groups_get_group($groupid);
     if (!$group) {
         // Fail as group trying to rate for doesn't exist
-        new moodle_exception('groupdoesnotexist', 'peerassessment');
-        exit();
+        throw new moodle_exception('groupdoesnotexist', 'peerassessment');
     }
 
     if (!$canmanage) {
-        new moodle_exception('onlystaffcandeletearating', 'peerassessment');
-        exit();
+        throw new moodle_exception('onlystaffcandeletearating', 'peerassessment');
     }
     $ratedbyid = required_param('ratedby', PARAM_INT);
     $painstance = new peerassessment($pa, $groupid);
     $painstance->delete_ratings($ratedbyid);
     peerassessment_update_grades($pa);
     redirect(new moodle_url('/mod/peerassessment/view.php', ['id' => $id, 'groupid' => $groupid, 'mode' => $mode]));
-    exit();
 }
 // Deal with broken setups really early, not using templates
 $problems = [];
