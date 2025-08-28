@@ -54,6 +54,7 @@ $string['export'] = 'Export';
 $string['eventreportviewed'] = 'Report viewed';
 $string['eventratingcreated'] = 'Rating Created';
 $string['eventratingdeleted'] = 'Rating Deleted';
+$string['eventratingupdated'] = 'Rating Updated';
 
 $string['frequency'] = 'Frequency';
 $string['frequency_help'] = 'How often can users complete this activity';
