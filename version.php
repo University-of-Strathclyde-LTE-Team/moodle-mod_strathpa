@@ -24,7 +24,7 @@
  * @author Viktor Dorfler
  */
 $plugin->version = 2024060301;
-$plugin->release = 'v14.2';
+$plugin->release = 'v14.3';
 $plugin->requires = 2023100900; // Requires Moodle version 4.3.
 $plugin->maturity = MATURITY_ALPHA;
 $plugin->component = 'mod_peerassessment';
