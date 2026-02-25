@@ -21,6 +21,8 @@ use core\context\course;
 use core\context\module;
 use core\context\system;
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
+use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use core_privacy\tests\provider_testcase;
 use dml_exception;
@@ -191,6 +193,101 @@ class provider_test extends provider_testcase {
         $this->assertTrue($hasrating);
         $this->assertTrue($hascomment);
         $this->assertEquals("Comment " . $testuser->id, $comment); // Check comment matches user id.
+    }
+
+    /**
+     * Ensure get_users_in_context returns all users with data for a given activity context.
+     * - Users who have been rated in the activity (peerassessment_ratings.userid)
+     * - Users who have left a non-empty comment (peerassessment_comments.userid)
+     *
+     * @group userlist
+     */
+    public function test_get_users_in_context_userlist() {
+        $this->resetAfterTest();
+
+        // Activity 1: Ratings only (no comments).
+        $modulecontext1 = module::instance($this->testPa->cmid);
+        $list1 = new userlist($modulecontext1, 'mod_peerassessment');
+        provider::get_users_in_context($list1);
+
+        // Expected users are the members of the first group (they have been rated in this activity).
+        $pai1 = new peerassessment($this->testPa->id, $this->testGroups[0]->id);
+        $expecteduserids1 = array_map(fn($u) => $u->id, array_values($pai1->get_members()));
+        sort($expecteduserids1);
+
+        $actualuserids1 = $list1->get_userids();
+        sort($actualuserids1);
+        $this->assertEquals($expecteduserids1, $actualuserids1);
+
+        // Activity 2: Ratings + a single comment by one user. All group members still appear via ratings.
+        $modulecontext2 = module::instance($this->testPa2->cmid);
+        $list2 = new userlist($modulecontext2, 'mod_peerassessment');
+        provider::get_users_in_context($list2);
+
+        $pai2 = new peerassessment($this->testPa2->id, $this->testGroups[0]->id);
+        $expecteduserids2 = array_map(fn($u) => $u->id, array_values($pai2->get_members()));
+        sort($expecteduserids2);
+
+        $actualuserids2 = $list2->get_userids();
+        sort($actualuserids2);
+        $this->assertEquals($expecteduserids2, $actualuserids2);
+
+        // Non-module/system context should yield no users.
+        $systemcontext = system::instance();
+        $emptylist = new userlist($systemcontext, 'mod_peerassessment');
+        provider::get_users_in_context($emptylist);
+        $this->assertEmpty($emptylist->get_userids());
+    }
+
+    /**
+     * Ensure delete_data_for_users removes ratings made by approved users, and comments authored by them, in the context.
+     *
+     * @group userlist
+     */
+    public function test_delete_data_for_users() {
+        global $DB;
+        $this->resetAfterTest();
+
+        // There are 25 ratings per activity (5 members rating 5 members).
+        $modulecontext1 = module::instance($this->testPa->cmid);
+        $modulecontext2 = module::instance($this->testPa2->cmid);
+
+        [$insql, $params] = $DB->get_in_or_equal([$this->testPa->id, $this->testPa2->id]);
+
+        $totalratings = $DB->count_records_select('peerassessment_ratings', "peerassessment {$insql}", $params);
+        $this->assertEquals(50, $totalratings);
+
+        // Pick two users from the first group's membership.
+        $pai1 = new peerassessment($this->testPa->id, $this->testGroups[0]->id);
+        $members = array_values($pai1->get_members());
+        $u1 = $members[0];
+        $u2 = $members[1];
+
+        // Build an approved userlist for activity 1 with these two users.
+        $ulist = new userlist($modulecontext1, 'mod_peerassessment');
+        $ulist->add_users([$u1->id, $u2->id]);
+        $approved = approved_userlist::create_from_userlist($ulist);
+
+        provider::delete_data_for_users($approved);
+
+        // Expect 10 ratings removed (each user made 5 ratings) from activity 1 only.
+        $totalratingsafter = $DB->count_records_select('peerassessment_ratings', "peerassessment {$insql}", $params);
+        $this->assertEquals(40, $totalratingsafter);
+
+        // Now verify comment deletion when targeting the commenter in activity 2.
+        // There is one comment in activity 2 authored by the first member.
+        $commentsbefore = $DB->count_records('peerassessment_comments', ['peerassessment' => $this->testPa2->id]);
+        $this->assertEquals(1, $commentsbefore);
+
+        $pai2 = new peerassessment($this->testPa2->id, $this->testGroups[0]->id);
+        $commenter = array_values($pai2->get_members())[0];
+        $ulist2 = new userlist($modulecontext2, 'mod_peerassessment');
+        $ulist2->add_user($commenter->id);
+        $approved2 = approved_userlist::create_from_userlist($ulist2);
+        provider::delete_data_for_users($approved2);
+
+        $commentsafter = $DB->count_records('peerassessment_comments', ['peerassessment' => $this->testPa2->id]);
+        $this->assertEquals(0, $commentsafter);
     }
 
     /**

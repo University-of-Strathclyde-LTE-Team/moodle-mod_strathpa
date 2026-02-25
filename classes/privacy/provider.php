@@ -20,18 +20,20 @@ use coding_exception;
 use core\context\module;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
-use core_privacy\local\request\context;
+use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
-use core_privacy\local\request\deletion_criteria;
 use core_privacy\local\request\helper;
+use core_privacy\local\request\userlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\writer;
+use core_privacy\local\request\core_userlist_provider;
 use dml_exception;
 use stdClass;
 
 class provider implements
     \core_privacy\local\metadata\provider,
-    \core_privacy\local\request\plugin\provider {
+    \core_privacy\local\request\plugin\provider,
+    core_userlist_provider {
     public static function get_metadata(collection $collection): collection {
         $collection->add_database_table(
             'peerassessment_ratings',
@@ -62,21 +64,18 @@ class provider implements
     }
 
     /**
+     * Get contexts for the specified user.
      *
-     * Having spoken with DPOffice, ratings belong to the student *being* rated, but not the student *doing* the rating
-     * Comments are more problematic as *if* they mention another student then they should be returned as part of the
-     * other student's return. The should be included in the *rating* student's data.
+     * Ratings belong to the student being rated. Comments are included for the commenting student
+     * (non-empty comments only).
+     *
      * @param int $userid
      * @return contextlist
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
-        /*
-         * Peer assessment context should only be in the activity
-         */
         $contextlist = new contextlist();
 
-        // Fetch all the contexts where the subject has been rated by another user.
-        // Fetch all the contexts where the subject has made a comment.
+        // Fetch all the contexts where the subject has been rated or has made a (non-empty) comment.
         $sql = "SELECT DISTINCT c.id
                   FROM {context} c
             INNER JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
@@ -93,10 +92,6 @@ class provider implements
                   pac.studentcomment != ''
                 )
         ";
-        /* Note: pac.studentcomment shouldn't ever be empty as we expect the student to provide some sort of commentary
-         * on their group...But the comments *may* never have any information relating to another user.
-         * This is more of an issue later on when we have to extract information.
-         */
         $params = [
             'modname' => "peerassessment",
             'contextlevel' => module::LEVEL,
@@ -106,60 +101,53 @@ class provider implements
 
         $contextlist->add_from_sql($sql, $params);
 
-        /* Working below has been combined in to the above single DB query.
-         * Some one to validate this !
-         */
-        /*
-        // Fetch all the contexts where the subject has been rated by another user.
-        $ratingssql = "SELECT c.id
-                  FROM {context} c
-            INNER JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
-            INNER JOIN {modules} m ON m.id = cm.module AND m.name = :modname
-            INNER JOIN {peerassessment} pa ON pa.id = cm.instance
-             LEFT JOIN {peerassessment_ratings} par ON par.peerassessment = pa.id
-                 WHERE (
-                  par.userid        = :userid1
-                )
-        ";
-
-        $ratingsparams = [
-            'modname' => "peerassessment",
-            'contextlevel' => CONTEXT_MODULE,
-            'userid1'   => $userid,
-            'userid2'   => $userid,
-            'userid3'   => $userid,
-        ];
-
-        $contextlist->add_from_sql($ratingssql, $ratingsparams);
-
-        // Fetch all the contexts where the subject has made a comment
-        $commentssql = "SELECT c.id
-                  FROM {context} c
-            INNER JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
-            INNER JOIN {modules} m ON m.id = cm.module AND m.name = :modname
-            INNER JOIN {peerassessment} pa ON pa.id = cm.instance
-             LEFT JOIN {peerassessment_comments} pac ON pac.peerassessment = pa.id
-                 WHERE (
-                  pac.userid        = :userid1
-                )
-        ";
-        $commentsparams = [
-            'modname' => "peerassessment",
-            'contextlevel' => CONTEXT_MODULE,
-            'userid1'   => $userid,
-        ];
-
-        $contextlist->add_from_sql($commentssql, $commentsparams);
-        */
-
         return $contextlist;
     }
 
     /**
+     * Get the list of users who have data within a context.
+     *
+     * Users with data in this activity are:
+     * - Users who have been rated (peerassessment_ratings.userid)
+     * - Users who have left a comment (peerassessment_comments.userid)
+     *
+     * @param userlist $userlist The userlist to add users to.
+     */
+    public static function get_users_in_context(userlist $userlist) {
+        $context = $userlist->get_context();
+
+        // Only act on activity module contexts.
+        if ($context->contextlevel != module::LEVEL) {
+            return;
+        }
+
+        // Ensure this is a peerassessment cm.
+        if (!$cm = get_coursemodule_from_id('peerassessment', $context->instanceid)) {
+            return;
+        }
+
+        $instanceid = $cm->instance;
+
+        // Users who have been rated in this activity.
+        $sql = "SELECT par.userid
+                  FROM {peerassessment_ratings} par
+                 WHERE par.peerassessment = :pa1";
+        $userlist->add_from_sql('userid', $sql, ['pa1' => $instanceid]);
+
+        // Users who have made comments in this activity (non-empty comments only).
+        $sql = "SELECT pac.userid
+                  FROM {peerassessment_comments} pac
+                 WHERE pac.peerassessment = :pa2
+                   AND pac.studentcomment <> ''";
+        $userlist->add_from_sql('userid', $sql, ['pa2' => $instanceid]);
+    }
+
+    /**
      * Export the supplied personal data for a single peer assessment activity,
-     * along with any generatic data or area files.
-     * @see \mod_choice\privacy\provider::export_choice_data_for_user()  Basis of this code.
-     * @param array $ratingdata
+     * along with any generic data or area files.
+     *
+     * @see \mod_choice\privacy\provider::export_choice_data_for_user() Basis of this code.
+     * @param array $padata
      */
     protected static function export_pa_data_for_user(array $padata, module $context, stdClass $user, $subcontext = []) {
         // Fetch generic module data.
@@ -173,11 +161,12 @@ class provider implements
         helper::export_context_files($context, $user);
     }
     /**
-     * Export User data
+     * Export user data.
      *
-     * We need to export :
-     * 1. the ratings made *against* this user (where they are the ratee)
-     * 2. the comments made *by* this user (where they are the rater)
+     * We need to export:
+     * 1) The ratings made against this user (where they are the ratee)
+     * 2) The comments made by this user (where they are the rater)
+     *
      * @param approved_contextlist $contextlist
      */
     public static function export_user_data(approved_contextlist $contextlist) {
@@ -240,7 +229,9 @@ class provider implements
     }
 
     /**
-     * Export peer assessment comments made *by* the user
+     * Export peer assessment comments made by the user.
+     *
+     * @param approved_contextlist $contextlist
      * @param stdClass $user
      */
     protected static function export_comments(approved_contextlist $contextlist, $user) {
@@ -292,7 +283,9 @@ class provider implements
         }
     }
     /**
-     * @param \core\context|context $context
+     * Delete all user data in the specified context.
+     *
+     * @param \core\context $context
      */
     public static function delete_data_for_all_users_in_context(\core\context $context) {
         global $DB;
@@ -343,6 +336,51 @@ class provider implements
                 'userid' => $userid,
             ]);
         }
+        $tx->allow_commit();
+    }
+
+    /**
+     * Delete multiple users within a single context.
+     *
+     * For peerassessment we remove:
+     * - Ratings made by the specified users (peerassessment_ratings.ratedby)
+     * - Comments made by the specified users (peerassessment_comments.userid)
+     *
+     * @param approved_userlist $userlist The approved context and user information to delete information for.
+     */
+    public static function delete_data_for_users(approved_userlist $userlist) {
+        global $DB;
+
+        $context = $userlist->get_context();
+
+        if ($context->contextlevel != module::LEVEL) {
+            return;
+        }
+        if (!$cm = get_coursemodule_from_id('peerassessment', $context->instanceid)) {
+            return;
+        }
+
+        $instanceid = $cm->instance;
+        $userids = $userlist->get_userids();
+
+        if (empty($userids)) {
+            return;
+        }
+
+        list($insql, $inparams) = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+
+        $tx = $DB->start_delegated_transaction();
+
+        // Delete ratings made by the users in this activity.
+        $params = ['pa' => $instanceid] + $inparams;
+        $DB->delete_records_select('peerassessment_ratings',
+            "peerassessment = :pa AND ratedby {$insql}", $params);
+
+        // Delete comments made by the users in this activity.
+        $params = ['pa' => $instanceid] + $inparams;
+        $DB->delete_records_select('peerassessment_comments',
+            "peerassessment = :pa AND userid {$insql}", $params);
+
         $tx->allow_commit();
     }
 }
