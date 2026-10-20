@@ -25,7 +25,7 @@ class mod_peerassessment_generator extends testing_module_generator {
         parent::reset();
     }
 
-    public function create_instance($record = null, array $options = null) {
+    public function create_instance($record = null, ?array $options = null) {
         $paconfig = get_config("mod_peerassessment");
         $record = (object)(array)$record;
         $defaultsettings = [

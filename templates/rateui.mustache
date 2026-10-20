@@ -22,7 +22,8 @@ Displays UI for recording a user's peer ratings
 <th class="{{#self}}self{{/self}}">{{lastname}}, {{firstname}}</th>
 {{#scaleitems}}
 <td class='mod_peerassessment rateui ratingcell'>
-<input type="radio" name="rating_{{rater}}|{{ratee}}" value="{{rating}}" required></input>
+<input type="radio" id="rating_{{rater}}_{{ratee}}_{{rating}}" name="rating_{{rater}}|{{ratee}}" value="{{rating}}" required></input>
+<label for="rating_{{rater}}_{{ratee}}_{{rating}}" class="visually-hidden">{{lastname}}, {{firstname}}: {{name}}</label>
 </td>
 {{/scaleitems}}
 </tr>
