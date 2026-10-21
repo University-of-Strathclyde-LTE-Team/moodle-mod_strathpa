@@ -199,13 +199,13 @@ if ($pa->ratingscale == 0) {
 if ($problems !== []) {
     $PAGE->set_url('/mod/peerassessment/view.php', ['id' => $id]);
     $editlink = new moodle_url('/course/modedit.php', ['update' => $id, 'return' => 1]);
-    $btn = $OUTPUT->single_button($editlink, get_string('editsettings'));
+    $btn = $OUTPUT->single_button($editlink, get_string('editsettings'), 'post', ['type' => single_button::BUTTON_PRIMARY]);
 
     echo $OUTPUT->header();
     echo $OUTPUT->heading($pa->name);
     if ($canmanage) {
         $PAGE->set_button($btn);
-        echo $OUTPUT->box_start('generalbox bg-danger');
+        echo $OUTPUT->box_start('generalbox alert alert-danger');
         echo html_writer::tag('p', get_string('issues_staff', 'peerassessment'));
         echo html_writer::start_tag('ol');
         foreach ($problems as $p) {
@@ -215,7 +215,7 @@ if ($problems !== []) {
         echo $btn;
         echo $OUTPUT->box_end();
     } else {
-        echo $OUTPUT->box(get_string('issues_student', 'peerassessment'), 'generalbox bg-warning');
+        echo $OUTPUT->box(get_string('issues_student', 'peerassessment'), 'generalbox alert alert-warning');
     }
     echo $OUTPUT->footer();
     exit();
