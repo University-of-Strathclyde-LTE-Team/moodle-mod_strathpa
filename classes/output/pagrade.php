@@ -105,7 +105,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends MoodleQuickForm_group {
         $langscale = get_string('pagradetypescale', 'mod_peerassessment');
         $scaleselect = $this->createFormElement('select', 'pagrade_scale', $langscale, $scales, $attributes);
         // @\MoodleQuickForm::createElement('select', 'pagrade_scale', $langscale, $scales, $attributes);
-        $scaleselect->setHiddenLabel = false;
+        $scaleselect->setHiddenLabel(false);
         $scaleselectid = $this->generate_pagrade_subelement_id('pagrade_scale');
         $scaleselect->updateAttributes(['id' => $scaleselectid]);
 
@@ -113,7 +113,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends MoodleQuickForm_group {
         $langmaxgrade = get_string('pagrademaxgrade', 'mod_peerassessment');
         $maxgrade = $this->createFormElement('text', 'pagrade_point', $langmaxgrade, []);
         // @\MoodleQuickForm::createElement('text', 'pagrade_point', $langmaxgrade, array());
-        $maxgrade->setHiddenLabel = false;
+        $maxgrade->setHiddenLabel(false);
         $maxgradeid = $this->generate_pagrade_subelement_id('pagrade_point');
         $maxgrade->updateAttributes(['id' => $maxgradeid]);
 
@@ -125,7 +125,7 @@ class pagrade /* MoodleQuickForm_pagrade */ extends MoodleQuickForm_group {
         ];
         $langtype = get_string('pagradetype', 'mod_peerassessment');
         $typeselect = $this->createFormElement('select', 'pagrade_type', $langtype, $gradetype, $attributes, true);
-        $typeselect->setHiddenLabel = false;
+        $typeselect->setHiddenLabel(false);
         $typeselectid = $this->generate_pagrade_subelement_id('pagrade_type');
         $typeselect->updateAttributes(['id' => $typeselectid]);
 
