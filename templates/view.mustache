@@ -4,7 +4,7 @@ Template for view.php
 }}
 <h2>{{name}} {{groupname}}</h2>
 {{#errors}}
-<div class="errormessage bg-danger">
+<div class="alert alert-danger errormessage">
 <p>The following errors were found.</p>
 <div>
 <ul>
@@ -22,14 +22,14 @@ Template for view.php
 	{{/readonly}}
 	{{^readonly}}
         {{#hasrated}}
-            <div class="alert alert-block alert-info">
+            <div class="alert alert-info">
             {{#str}}alreadyrated, peerassessment{{/str}}
             </div>
             {{>mod_peerassessment/userratings}}
         {{/hasrated}}
         {{^hasrated}}
              {{#hasexpired}}
-             <div class="alert alert-block alert-danger">
+             <div class="alert alert-danger">
              {{# str}} toolate, peerassessment {{/str}}
              </div>
              {{/hasexpired}}
@@ -43,7 +43,7 @@ Template for view.php
         {{/canrate}}
 		{{^canrate}}
 			{{#canmanage}}
-				<div class='well'>
+				<div class='card card-body'>
 				You are a member of staff. Use the "View Report' button to view.
 				{{{viewreportbutton}}}
 				</div>
@@ -55,6 +55,6 @@ Template for view.php
 {{^group}}
 <P>You are not a member of a  group.</p>
 {{#canmanage}}
-<p class="bg-info">You can access the reports for this activity via the "View Report" button in the top right of this screen.</p>
+<p class="alert alert-info">You can access the reports for this activity via the "View Report" button in the top right of this screen.</p>
 {{/canmanage}}
 {{/group}}

@@ -4,8 +4,9 @@ Displays Ratings table
 }}
 <div class="container-fluid">
     <div class="row">
-        <div class="col-xs-12 col-md-6 col-sm-6">
-            <table class='table-responsive mod_peerassessment ratingtable'>
+        <div class="col-12 col-sm-6">
+            <div class="table-responsive">
+            <table class='mod_peerassessment ratingtable'>
                 <thead>
                     <tr><th colspan="2">Name</th><th class='ratingcell'>Rated</th></tr>
                 </thead>
@@ -23,10 +24,11 @@ Displays Ratings table
                     </tr>
                 </tbody>
             </table>
+            </div>
         </div>
-        <div class="col-xs-12 col-md-6 col-sm-6">
+        <div class="col-12 col-sm-6">
             <h3>{{#str}}comment, peerassessment{{/str}}</h3>
-            <div class="well" style="">
+            <div class="card card-body">
                 {{#comment}}
                     {{studentcomment}}
                 {{/comment}}
