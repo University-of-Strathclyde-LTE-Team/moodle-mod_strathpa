@@ -88,11 +88,16 @@ function peerassessment_update_instance($data, $mform) {
     $data->id = $data->instance;
     $cmid = $data->coursemodule;
     unset($data->introformat);
+    $before = $DB->get_record('peerassessment', ['id' => $data->id], 'id, selfratingcounts', MUST_EXIST);
     if (!$returnid = $DB->update_record('peerassessment', $data)) {
         return false;
     }
     peerassessment_save_criteria($data, false);
     peerassessment_grade_item_update($data);
+    // Whether Self-ratings count changes every grade, so recalculate them.
+    if (isset($data->selfratingcounts) && (int) $data->selfratingcounts !== (int) $before->selfratingcounts) {
+        peerassessment_update_grades($DB->get_record('peerassessment', ['id' => $data->id], '*', MUST_EXIST));
+    }
     return $returnid;
 }
 
@@ -207,7 +212,7 @@ function peerassessment_get_user_grades($peerassessment, $userid) {
             $groups = groups_get_activity_allowed_groups($cm, $uid);
             foreach (array_keys($groups) as $groupid) {
                 $painstance = new peerassessment($peerassessment, $groupid);
-                $rating = $painstance->get_student_average_rating_received($uid, true);
+                $rating = $painstance->get_student_average_rating_received($uid, (bool) ($peerassessment->selfratingcounts ?? 1));
 
                 if (!is_null($rating)) {
                     $total += $rating;
@@ -238,7 +243,7 @@ function peerassessment_get_user_grades($peerassessment, $userid) {
         $groups = groups_get_activity_allowed_groups($cm);
         foreach (array_keys($groups) as $groupid) {
             $painstance = new peerassessment($peerassessment, $groupid);
-            $rating = $painstance->get_student_average_rating_received($userid, true);
+            $rating = $painstance->get_student_average_rating_received($userid, (bool) ($peerassessment->selfratingcounts ?? 1));
             if (!is_null($rating)) {
                 $total += $rating;
                 $numgroups++;

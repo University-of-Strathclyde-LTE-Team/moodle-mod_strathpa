@@ -31,6 +31,7 @@ class backup_peerassessment_activity_structure_step extends backup_activity_stru
                 'completionrating',
                 'grade',
                 'lastcriterionitemnumber',
+                'selfratingcounts',
         ]);
 
         $criteria = new backup_nested_element('criteria');
@@ -52,6 +53,7 @@ class backup_peerassessment_activity_structure_step extends backup_activity_stru
                 'timemodified',
                 'ratedby',
                 'groupid',
+                'criterion',
         ]);
 
         $comments = new backup_nested_element('comments');

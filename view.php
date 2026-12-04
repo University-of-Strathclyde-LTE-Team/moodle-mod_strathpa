@@ -21,6 +21,7 @@ use mod_peerassessment\event\report_viewed;
 use mod_peerassessment\exception\invalid_rating_exception;
 use mod_peerassessment\exception\peerassessment_exception;
 use mod_peerassessment\exception\security_exception;
+use mod_peerassessment\output\rating_data;
 use mod_peerassessment\peerassessment;
 use mod_peerassessment\rating\ratingelement;
 
@@ -111,45 +112,32 @@ if ($data) {
         throw new moodle_exception('alreadyrated', 'peerassessment');
     }
 
-    if ($data->rate) {
-        $oktorate = false;
-        // Now we're good to go!
-        // extract rating_{rater|ratee} items
-        $ratingstostore = [];
-        $memberids = array_keys($painstance->get_members());
+    if (!empty($data->rate)) {
+        // Collect rating_{rater}|{ratee}|{criterion} fields. The rater is always the current user.
+        $values = [];
         foreach ($data as $key => $value) {
             if (!is_null($r = peerassessment::extract_rating_values($key))) {
-                // it is a rating!
-                $r->rating = $value;
-                $ratingstostore[] = $r;
+                $values[$r->ratee][$r->criterion] = $value;
             }
         }
 
         try {
-            foreach ($ratingstostore as $r2s) {
-                $painstance->rate($r2s->ratee, $r2s->rating, $USER->id);
-            }
-            $painstance->comment($USER->id, $data->comment);
+            // A Submission is all or nothing; nothing is saved if any rating is missing.
+            $painstance->submit($USER->id, $values, (string) ($data->comment ?? ''));
         } catch (security_exception $ex) {
-            // This is a more serious attempt to bypass things
+            // This is a more serious attempt to bypass things.
             throw $ex;
         } catch (invalid_rating_exception | peerassessment_exception $ex) {
             $exceptions[] = $ex;
         }
         if (empty($exceptions)) {
-            $painstance->save_ratings();
             $completion = new completion_info($course);
             if ($completion->is_enabled($cm) && $pa->completionrating) {
                 $completion->update_state($cm, COMPLETION_COMPLETE);
             }
-            // peerassessment_update_grades($pa, $USER->id);   // This is redundant as its done in save_ratings();
             redirect(new moodle_url('/mod/peerassessment/view.php', ['id' => $id, 'groupid' => $groupid, 'mode' => $mode]));
-            exit();
-        } else {
-            throw new coding_exception('Unable to save ratings', $exceptions);
-            // var_dump($exceptions);
         }
-        // We fall through to displaying the form again
+        // We fall through to displaying the form again, with the errors.
     }
 }
 
@@ -409,7 +397,10 @@ if ($group) {
                 $mdata['ratings'][] = $painstance->get_ratings()[$key];
             }
 
-            $mdata['averagerating_received'] = $painstance->get_student_average_rating_received($mid, true);
+            $mdata['averagerating_received'] = $painstance->get_student_average_rating_received(
+                $mid,
+                (bool) $pa->selfratingcounts
+            );
             $avgrec = $mdata['averagerating_received'];
             // debugging($avgrec .'>='. $pa->upperbound . '='. (int)($avgrec >= $pa->upperbound));
             if (!$tdata['isscale']) {
@@ -460,44 +451,14 @@ if ($group) {
                 );
             }
         }
-        foreach ($scaleitems as $sc) {
-            $r = clone $sc;
-            $r->rater = $USER->id;
-            $r->ratee = $mid;
-            $mdata['scaleitems'][] = $r;
-        }
-
         $tdata['members'][] = $mdata;
     }
 
-    $myratings = $painstance->get_myratings($USER->id);
-    $tdata['averagerating_given'] = [];
-
-    // Output data about the current user's ratings that they've made.
-    $tdata['myratings'] = [];
-
-    foreach ($painstance->get_members() as $mid => $member) {
-        $r = [
-            'userid' => $member->id,
-            'lastname' => $member->lastname,
-            'firstname' => $member->firstname,
-            'userpicture' => $OUTPUT->user_picture($member),
-            'rating' => isset($myratings[$member->id]) ? $myratings[$member->id]->rating : null,
-        ];
-        if ($scaleid < 0 && isset($r['rating'])) {
-            peerassessment_trace("Displaying rating scale name");
-            $scalekey = ($r['rating']) - 1;
-            $r['rating'] = get_string(
-                'scaledisplayformat',
-                'peerassessment',
-                [
-                        'text' => $scaleitems[$scalekey]->name,
-                        'value' => $myratings[$member->id]->rating,
-                ]
-            );
-        }
-        $tdata['myratings'][] = $r;
-    }
+    // Rating form (one section per Criterion) and the table of ratings this user has given.
+    $tdata['criteria'] = rating_data::rating_form($painstance, $USER->id, $context, $OUTPUT);
+    $tdata['criteriaheadings'] = rating_data::criteria_headings($painstance, $context);
+    $tdata['criteriacount'] = count($tdata['criteriaheadings']);
+    $tdata['myratings'] = rating_data::given_ratings($painstance, $USER->id, $OUTPUT);
     $tdata['averagerating_given'] = $painstance->get_student_average_rating_given($USER->id, true);
     if ($scaleid < 0) {
         $avgiven = $tdata['averagerating_given'];

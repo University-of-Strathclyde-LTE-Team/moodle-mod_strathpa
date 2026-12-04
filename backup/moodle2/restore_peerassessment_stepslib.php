@@ -52,6 +52,9 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         $this->apply_activity_instance($newitemid);
     }
 
+    /** @var bool Whether any restored rating had no criterion (pre-GitHub #6 backup). */
+    protected $ratingswithoutcriterion = false;
+
     /**
      * Restore a Criterion, keeping its grade itemnumber.
      *
@@ -83,6 +86,13 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         if ($data->groupid > 0) {
             $data->groupid = $this->get_mappingid('group', $data->groupid);
         }
+        if (!empty($data->criterion)) {
+            $data->criterion = $this->get_mappingid('peerassessment_criterion', $data->criterion);
+        } else {
+            // Backups made before ratings had criteria: these belong to the activity's single criterion.
+            $this->ratingswithoutcriterion = true;
+            $data->criterion = 0;
+        }
 
         // $data->timemodified = $this->apply_date_offset($data->modified)    // TODO concerns about changing this!
         $newitemid = $DB->insert_record('peerassessment_ratings', $data);
@@ -109,6 +119,12 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         $paid = $this->get_new_parentid('peerassessment');
         $pa = $DB->get_record('peerassessment', ['id' => $paid], 'id, name, lastcriterionitemnumber', MUST_EXIST);
         \mod_peerassessment\criteria::ensure_default($pa);
+
+        // Ratings from backups made before ratings had criteria (GitHub #6) belong to the first criterion.
+        if ($this->ratingswithoutcriterion) {
+            $first = $DB->get_records('peerassessment_criteria', ['peerassessment' => $paid], 'sortorder ASC, id ASC', 'id', 0, 1);
+            $DB->set_field('peerassessment_ratings', 'criterion', reset($first)->id, ['peerassessment' => $paid, 'criterion' => 0]);
+        }
 
         // Make sure new Criteria never reuse a restored Criterion's itemnumber.
         $maxitemnumber = (int) $DB->get_field('peerassessment_criteria', 'MAX(itemnumber)', ['peerassessment' => $paid]);

@@ -49,6 +49,10 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $ratingscaleoptions = [];
 
         $mform->addElement('pagrade', 'ratingscale', get_string('ratingscale', 'peerassessment'), $ratingscaleoptions);
+
+        $mform->addElement('selectyesno', 'selfratingcounts', get_string('selfratingcounts', 'peerassessment'));
+        $mform->setDefault('selfratingcounts', 1);
+        $mform->addHelpButton('selfratingcounts', 'selfratingcounts', 'peerassessment');
         // $mform->disabledIf('ratingscale', 'assessed', 'eq', 0);
         // $mform->setDefault('ratingscale', $CFG->gradepointdefault);
 

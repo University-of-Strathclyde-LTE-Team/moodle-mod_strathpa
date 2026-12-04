@@ -43,6 +43,7 @@ class provider implements
                 'rating' => 'privacy:metadata:peerassessment_ratings:rating',
                 'ratedby' => 'privacy:metadata:peerassessment_ratings:ratedby',
                 'groupid' => 'privacy:metadata:groupid',
+                'criterion' => 'privacy:metadata:peerassessment_ratings:criterion',
                 'timemodified' => 'privacy:metadata:timemodified',
             ],
             'privacy:metadata:peerassessment_ratings'
@@ -189,42 +190,32 @@ class provider implements
 
         [$contextsql, $contextparams] = $DB->get_in_or_equal($contextlist->get_contextids(), SQL_PARAMS_NAMED);
 
-        $sql = "SELECT cm.id AS cmid,
-                      par.rating AS rating,
-                      par.timemodified AS timemodified
-                 FROM {context} c
-           INNER JOIN {course_modules} cm ON cm.id = c.instanceid
-           INNER JOIN {peerassessment_ratings} par ON par.peerassessment = cm.instance
-                WHERE c.id {$contextsql}
-                      AND par.userid = :userid
-             ORDER BY cm.id";
+        // Ratings received by the user, with the Criterion each was given for.
+        $sql = "SELECT par.id, cm.id AS cmid, crit.name AS criterion, par.rating, par.timemodified
+                  FROM {context} c
+            INNER JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
+            INNER JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+            INNER JOIN {peerassessment_ratings} par ON par.peerassessment = cm.instance
+             LEFT JOIN {peerassessment_criteria} crit ON crit.id = par.criterion
+                 WHERE c.id {$contextsql}
+                       AND par.userid = :userid
+              ORDER BY cm.id, crit.sortorder, par.id";
 
-        $params = ['userid' => $user->id] + $contextparams;
+        $params = ['userid' => $user->id, 'contextlevel' => CONTEXT_MODULE, 'modname' => 'peerassessment'] + $contextparams;
 
-        $lastcmid = null;
-
+        $bycm = [];
         $ratings = $DB->get_recordset_sql($sql, $params);
-        // Loop through each of the ratings given to this user.
-        $ratingdata = [];
         foreach ($ratings as $rating) {
-            if ($lastcmid != $rating->cmid) {
-                if ($ratingdata !== []) {
-                    $context = module::instance($lastcmid);
-                    self::export_pa_data_for_user($ratingdata, $context, $user, ['ratings']);
-                }
-                $ratingdata = [
-                    'rating' => [],
-                    'timemodified' => transform::datetime($rating->timemodified),
-                ];
-            }
-            $ratingdata['rating'] = $rating->rating;
-            $lastcmid = $rating->cmid;
+            $bycm[$rating->cmid][] = (object) [
+                'criterion' => $rating->criterion,
+                'rating' => $rating->rating,
+                'timemodified' => transform::datetime($rating->timemodified),
+            ];
         }
         $ratings->close();
 
-        if ($ratingdata !== []) {
-            $context = module::instance($lastcmid);
-            self::export_pa_data_for_user($ratingdata, $context, $user, ['ratings']);
+        foreach ($bycm as $cmid => $ratingdata) {
+            self::export_pa_data_for_user(['ratings' => $ratingdata], module::instance($cmid), $user, ['ratings']);
         }
     }
 
