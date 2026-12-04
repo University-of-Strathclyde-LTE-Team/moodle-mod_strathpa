@@ -23,7 +23,7 @@
  * @author Michael Hughes
  * @author Viktor Dorfler
  */
-$plugin->version = 2026102200;
+$plugin->version = 2026120400;
 $plugin->release = 'v15.0';
 $plugin->requires = 2025100600; // Requires Moodle version 5.1
 $plugin->maturity = MATURITY_ALPHA;

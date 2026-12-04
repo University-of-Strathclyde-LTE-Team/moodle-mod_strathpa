@@ -32,3 +32,37 @@ function mod_peerassessment_upgrade_to_2016092305() {
 
     return $DB->set_field_select('peerassessment', 'ratingscale', 5, 'ratingscale IS NULL or ratingscale = 0');
 }
+
+/**
+ * Give every activity without Criteria a single Criterion named after the activity.
+ *
+ * Existing activities had one implicit rating per peer; this makes that explicit as their only
+ * Criterion (GitHub #5). The Criterion takes grade itemnumber 1. Deliberately does not use
+ * \mod_peerassessment\criteria so the step stays fixed if that class changes.
+ *
+ * @return void
+ */
+function mod_peerassessment_upgrade_create_default_criteria(): void {
+    global $DB;
+
+    $sql = "SELECT pa.id, pa.name
+              FROM {peerassessment} pa
+         LEFT JOIN {peerassessment_criteria} c ON c.peerassessment = pa.id
+             WHERE c.id IS NULL";
+    $activities = $DB->get_recordset_sql($sql);
+    $now = time();
+    foreach ($activities as $pa) {
+        $DB->insert_record('peerassessment_criteria', (object) [
+            'peerassessment' => $pa->id,
+            'name' => core_text::substr(trim((string) $pa->name), 0, 255),
+            'description' => '',
+            'descriptionformat' => FORMAT_HTML,
+            'itemnumber' => 1,
+            'sortorder' => 0,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+        $DB->set_field('peerassessment', 'lastcriterionitemnumber', 1, ['id' => $pa->id]);
+    }
+    $activities->close();
+}
