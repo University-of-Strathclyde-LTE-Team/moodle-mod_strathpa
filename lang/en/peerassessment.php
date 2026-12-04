@@ -16,16 +16,29 @@
 
 $string['addcriterion'] = 'Add another criterion';
 $string['criteria'] = 'Criteria';
+$string['criteria_editwarning'] = 'Changing a criterion\'s name or description does not change or remove the ratings students have already given for it. Those ratings will be shown against the new wording. Removing a criterion deletes its ratings.';
+$string['criteria_error_confirmremoval'] = 'Removing {$a->names} deletes {$a->count} rating(s) that students have already given. Tick the box to confirm.';
 $string['criteria_error_itemnumbers'] = 'This activity has used up the grade items available for criteria.';
 $string['criteria_error_nameduplicate'] = 'Each criterion needs a different name.';
 $string['criteria_error_namerequired'] = 'Every criterion needs a name.';
 $string['criteria_error_none'] = 'Add at least one criterion.';
+$string['criteria_error_reasonrequired'] = 'Give a reason for changing the criteria.';
+$string['criteria_error_scalelocked'] = 'The scale can\'t be changed because students have already rated. To change it, delete all ratings first.';
 $string['criteria_error_toomany'] = 'An activity can have at most {$a} criteria.';
 $string['criteria_help'] = 'Criteria are the aspects of each student\'s contribution that group members rate, for example "Contribution" or "Communication". Every criterion has a name and may have a description that tells students what to consider. All criteria use the same scale or points, chosen under "Grading Scale/Points".';
+$string['criteria_locked'] = 'Students have made {$a} rating(s) against these criteria, so the criteria and the scale are locked.';
+$string['criteria_lockstatus'] = 'Criteria lock';
+$string['criteria_unlocked'] = 'Criteria unlocked. The changes you save will be logged with your reason. The scale stays locked.';
+$string['criteriaconfirmremoval'] = 'I understand that removing criteria deletes the ratings given for them';
+$string['criteriaunlockreason'] = 'Reason for changing the criteria';
 $string['criteriondelete'] = 'Delete criterion {no}';
 $string['criteriondescription'] = 'Criterion {no} description';
 $string['criterionname'] = 'Criterion {no} name';
 $string['criterionposition'] = 'Criterion {no} position';
+$string['eventcriteriaunlocked'] = 'Criteria unlocked';
+$string['eventcriterioncreated'] = 'Criterion added';
+$string['eventcriteriondeleted'] = 'Criterion removed';
+$string['eventcriterionupdated'] = 'Criterion changed';
 $string['incompletesubmission'] = 'Rate every group member, including yourself, on every criterion before submitting.';
 $string['invalidcriterion'] = 'That criterion does not belong to this activity.';
 $string['invalidratingvalue'] = 'That rating is not on this activity\'s scale.';
@@ -41,6 +54,7 @@ It may be used to solicit feedback on:
 
 Or any scenario where a value judgement is being made on peers.';
 
+$string['peerassessment:unlockcriteria'] = 'Unlock criteria after students have rated';
 $string['pluginname'] = 'Peer Assessment';
 $string['pluginadministration'] = 'Peer Assessment';
 $string['allowsubmissionsfromdate'] = 'Allow submissions from';
@@ -92,6 +106,7 @@ Only available if rating scale is "point".';
 $string['privacy:metadata:peerassessment_ratings:criterion'] = 'The ID of the criterion the rating was given for.';
 $string['selfratingcounts'] = 'Self-ratings count towards grades';
 $string['selfratingcounts_help'] = 'Students always rate themselves as well as the other members of their group. If set to "Yes", those self-ratings are included when working out each student\'s grade. If set to "No", they are still collected and shown in the report, but left out of grades. Changing this setting recalculates all grades.';
+$string['unlockcriteria'] = 'Unlock criteria';
 $string['upperbound'] = 'Upper bound';
 $string['upperbound_help'] = 'Highlight average ratings equal or greater than this value.
 

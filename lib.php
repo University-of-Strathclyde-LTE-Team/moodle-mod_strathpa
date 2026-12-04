@@ -18,6 +18,7 @@ use core\context;
 use core\context\course;
 use core\context\module;
 use mod_peerassessment\criteria;
+use mod_peerassessment\event\criteria_unlocked;
 use mod_peerassessment\peerassessment;
 
 defined('MOODLE_INTERNAL') || die();
@@ -74,7 +75,8 @@ function peerassessment_add_instance($data, $mform) {
         return false;
     }
     $data->id = $returnid;
-    peerassessment_save_criteria($data, true);
+    $context = !empty($data->coursemodule) ? module::instance($data->coursemodule) : null;
+    peerassessment_save_criteria($data, true, $context);
     peerassessment_grade_item_update($data);
     return $returnid;
 }
@@ -88,11 +90,35 @@ function peerassessment_update_instance($data, $mform) {
     $data->id = $data->instance;
     $cmid = $data->coursemodule;
     unset($data->introformat);
-    $before = $DB->get_record('peerassessment', ['id' => $data->id], 'id, selfratingcounts', MUST_EXIST);
+    $before = $DB->get_record('peerassessment', ['id' => $data->id], 'id, ratingscale, selfratingcounts', MUST_EXIST);
+    $context = module::instance($cmid);
+
+    // Criteria lock (GitHub #8): once any Rating exists the Rating scale never changes, and Criteria
+    // change only after a deliberate Unlock by someone allowed to. Checked here as well as in the form
+    // because the hidden "unlocked" flag comes from the browser.
+    $ratingcounts = criteria::count_ratings($data->id);
+    $locked = !empty($ratingcounts);
+    $unlocked = $locked && !empty($data->{criteria::FIELD_UNLOCKED})
+        && has_capability(criteria::CAPABILITY_UNLOCK, $context);
+    if ($locked) {
+        $data->ratingscale = $before->ratingscale;
+    }
+
     if (!$returnid = $DB->update_record('peerassessment', $data)) {
         return false;
     }
-    peerassessment_save_criteria($data, false);
+
+    $reason = trim((string) ($data->{criteria::FIELD_UNLOCK_REASON} ?? ''));
+    if ($unlocked) {
+        criteria_unlocked::create([
+            'context' => $context,
+            'objectid' => $data->id,
+            'other' => ['reason' => $reason, 'ratings' => array_sum($ratingcounts)],
+        ])->trigger();
+    }
+    if (!$locked || $unlocked) {
+        peerassessment_save_criteria($data, false, $context, $unlocked ? $reason : '');
+    }
     peerassessment_grade_item_update($data);
     // Whether Self-ratings count changes every grade, so recalculate them.
     if (isset($data->selfratingcounts) && (int) $data->selfratingcounts !== (int) $before->selfratingcounts) {
@@ -105,15 +131,18 @@ function peerassessment_update_instance($data, $mform) {
  * Save an activity's Criteria from instance data.
  *
  * Criteria come from the settings form fields, or from a 'criteria' list of names (e.g. from the test
- * data generator). A new activity given no Criteria gets one named after the activity.
+ * data generator). A new activity given no Criteria gets one named after the activity. Callers must
+ * already have applied the Criteria lock.
  *
  * @param stdClass $data Instance data, with id and name.
  * @param bool $isnew Whether the activity has just been created.
+ * @param module|null $context Activity context, to log the changes in.
+ * @param string $reason Why the Criteria were unlocked, if they were.
  * @return void
  */
-function peerassessment_save_criteria(stdClass $data, bool $isnew): void {
+function peerassessment_save_criteria(stdClass $data, bool $isnew, ?module $context = null, string $reason = ''): void {
     if (isset($data->{criteria::FIELD_NAME})) {
-        criteria::save($data->id, criteria::from_form_data($data));
+        criteria::save($data->id, criteria::from_form_data($data), $context, $reason);
     } else if (!empty($data->criteria) && is_array($data->criteria)) {
         $list = [];
         foreach ($data->criteria as $criterion) {
@@ -121,7 +150,7 @@ function peerassessment_save_criteria(stdClass $data, bool $isnew): void {
             $criterion->id = $criterion->id ?? 0;
             $list[] = $criterion;
         }
-        criteria::save($data->id, $list);
+        criteria::save($data->id, $list, $context, $reason);
     } else if ($isnew) {
         criteria::ensure_default($data);
     }
