@@ -19,6 +19,7 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         $paths = [];
         $userinfo = $this->get_setting_value('userinfo');
         $paths[] = new restore_path_element('peerassessment', '/activity/peerassessment');
+        $paths[] = new restore_path_element('peerassessment_criterion', '/activity/peerassessment/criteria/criterion');
         if ($userinfo) {
             $paths[] = new restore_path_element('peerassessment_rating', '/activity/peerassessment/ratings/rating');
             $paths[] = new restore_path_element('peerassessment_comment', '/activity/peerassessment/comments/comment');
@@ -51,6 +52,25 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         $this->apply_activity_instance($newitemid);
     }
 
+    /** @var bool Whether any restored rating had no criterion (pre-GitHub #6 backup). */
+    protected $ratingswithoutcriterion = false;
+
+    /**
+     * Restore a Criterion, keeping its grade itemnumber.
+     *
+     * @param array $data
+     * @return void
+     */
+    protected function process_peerassessment_criterion($data) {
+        global $DB;
+
+        $data = (object)$data;
+        $oldid = $data->id;
+        $data->peerassessment = $this->get_new_parentid('peerassessment');
+        $newitemid = $DB->insert_record('peerassessment_criteria', $data);
+        $this->set_mapping('peerassessment_criterion', $oldid, $newitemid);
+    }
+
     protected function process_peerassessment_rating($data) {
         global $DB;
 
@@ -65,6 +85,13 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         }
         if ($data->groupid > 0) {
             $data->groupid = $this->get_mappingid('group', $data->groupid);
+        }
+        if (!empty($data->criterion)) {
+            $data->criterion = $this->get_mappingid('peerassessment_criterion', $data->criterion);
+        } else {
+            // Backups made before ratings had criteria: these belong to the activity's single criterion.
+            $this->ratingswithoutcriterion = true;
+            $data->criterion = 0;
         }
 
         // $data->timemodified = $this->apply_date_offset($data->modified)    // TODO concerns about changing this!
@@ -86,5 +113,23 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         $this->set_mapping('peerassessment_rating', $oldid, $newitemid);
     }
     protected function after_execute() {
+        global $DB;
+
+        // Backups made before Criteria existed (GitHub #5) restore with the default Criterion.
+        $paid = $this->get_new_parentid('peerassessment');
+        $pa = $DB->get_record('peerassessment', ['id' => $paid], 'id, name, lastcriterionitemnumber', MUST_EXIST);
+        \mod_peerassessment\criteria::ensure_default($pa);
+
+        // Ratings from backups made before ratings had criteria (GitHub #6) belong to the first criterion.
+        if ($this->ratingswithoutcriterion) {
+            $first = $DB->get_records('peerassessment_criteria', ['peerassessment' => $paid], 'sortorder ASC, id ASC', 'id', 0, 1);
+            $DB->set_field('peerassessment_ratings', 'criterion', reset($first)->id, ['peerassessment' => $paid, 'criterion' => 0]);
+        }
+
+        // Make sure new Criteria never reuse a restored Criterion's itemnumber.
+        $maxitemnumber = (int) $DB->get_field('peerassessment_criteria', 'MAX(itemnumber)', ['peerassessment' => $paid]);
+        if ($maxitemnumber > $pa->lastcriterionitemnumber) {
+            $DB->set_field('peerassessment', 'lastcriterionitemnumber', $maxitemnumber, ['id' => $paid]);
+        }
     }
 }

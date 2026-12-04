@@ -35,6 +35,12 @@ class ratingelement {
     public $ratee;
 
     /**
+     * ID of the Criterion being rated.
+     * @var int
+     */
+    public $criterion;
+
+    /**
      * The Rating value (number or scale value) being recorded
      * @var unknown
      */

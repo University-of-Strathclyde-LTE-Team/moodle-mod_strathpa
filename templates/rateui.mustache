@@ -1,40 +1,66 @@
 {{!
 @template mod_peerassessment/rateui
-Displays UI for recording a user's peer ratings
+Displays UI for recording a user's peer ratings: one section per criterion,
+each listing every group member against the rating scale. All ratings are required.
+
+Example context (json):
+{
+    "cmid": 4, "groupid": 7, "sesskey": "abc", "scalename": "Points", "scalecount": 2,
+    "scaleitems": [{"name": " 1/2 "}, {"name": " 2/2 "}],
+    "criteria": [{
+        "criterionid": 3, "name": "Contribution", "description": "<p>Did their share</p>",
+        "members": [{"lastname": "Smith", "firstname": "Ann", "userpicture": "", "self": true,
+            "options": [
+                {"rater": 2, "ratee": 2, "criterion": 3, "criterionname": "Contribution", "rating": 1, "name": " 1/2 ", "checked": false},
+                {"rater": 2, "ratee": 2, "criterion": 3, "criterionname": "Contribution", "rating": 2, "name": " 2/2 ", "checked": true}
+            ]}]
+    }]
+}
 }}
 <form method="post">
 <input type="hidden" name="id" value="{{cmid}}"/>
 <input type="hidden" name="rate" value="rate"/>
 <input type="hidden" name="groupid" value="{{groupid}}"/>
 <input type="hidden" name="sesskey" value="{{sesskey}}"/>
-<table class='table-responsive mod_peerassessment ratingtable'>
+{{#criteria}}
+<fieldset class="mod_peerassessment criterion mb-4">
+<legend class="h4">{{name}}</legend>
+{{#description}}
+<div class="mod_peerassessment criteriondescription mb-2">{{{description}}}</div>
+{{/description}}
+<div class="table-responsive">
+<table class='mod_peerassessment ratingtable'>
 <thead>
 <tr><th colspan="2">Rate</th><th colspan="{{scalecount}}">{{scalename}}</th></tr>
 <tr><th colspan="2">Name</th>
 {{#scaleitems}}
 <th class='ratingcell'>{{name}}</th>
 {{/scaleitems}}
+</tr>
 </thead>
 <tbody>
-{{#members}} 
+{{#members}}
 <tr>
 <td class="{{#self}}self{{/self}}">{{{userpicture}}}</td>
 <th class="{{#self}}self{{/self}}">{{lastname}}, {{firstname}}</th>
-{{#scaleitems}}
+{{#options}}
 <td class='mod_peerassessment rateui ratingcell'>
-<input type="radio" name="rating_{{rater}}|{{ratee}}" value="{{rating}}" required></input>
+<input type="radio" id="rating_{{rater}}_{{ratee}}_{{criterion}}_{{rating}}" name="rating_{{rater}}|{{ratee}}|{{criterion}}" value="{{rating}}" required {{#checked}}checked{{/checked}}>
+<label for="rating_{{rater}}_{{ratee}}_{{criterion}}_{{rating}}" class="visually-hidden">{{criterionname}}: {{lastname}}, {{firstname}}: {{name}}</label>
 </td>
-{{/scaleitems}}
+{{/options}}
 </tr>
 {{/members}}
-<tr>
 </tbody>
 </table>
-<div class="form-group">
+</div>
+</fieldset>
+{{/criteria}}
+<div class="mb-3">
 <label for="comment">Comment</label>
-<textarea class="form-control" name="comment" rows="4" cols="30" required></textarea>
+<textarea class="form-control" name="comment" id="comment" rows="4" cols="30" required></textarea>
 </div>
 <div class="btn-group" role="group">
-<input type="submit" value="Submit Ratings" class="btn btn-success"/><!--<a href="/" class='btn btn-default'>Cancel</a>//-->
+<input type="submit" value="Submit Ratings" class="btn btn-success"/>
 </div>
 </form>

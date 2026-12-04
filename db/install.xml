@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/peerassessment/db" VERSION="20250903" COMMENT="XMLDB file for Moodle mod/peerassessment"
+<XMLDB PATH="mod/peerassessment/db" VERSION="20261204" COMMENT="XMLDB file for Moodle mod/peerassessment"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -21,10 +21,32 @@
         <FIELD NAME="introformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="ratingscale" TYPE="int" LENGTH="11" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="completionrating" TYPE="int" LENGTH="1" NOTNULL="false" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="lastcriterionitemnumber" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Highest grade itemnumber ever allocated to a criterion, so itemnumbers are never reused"/>
+        <FIELD NAME="selfratingcounts" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Whether self-ratings count towards grades. They are always collected."/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
       </KEYS>
+    </TABLE>
+    <TABLE NAME="peerassessment_criteria" COMMENT="Criteria that students rate each other against in a peer assessment activity.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="peerassessment" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="ID of the peer assessment activity"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Short plain-text name, unique within the activity"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Optional guidance shown to raters"/>
+        <FIELD NAME="descriptionformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
+        <FIELD NAME="itemnumber" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Grade itemnumber (1-999) for this criterion; never changed or reused"/>
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="peerassessment" TYPE="foreign" FIELDS="peerassessment" REFTABLE="peerassessment" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="pa_itemnumber" UNIQUE="true" FIELDS="peerassessment, itemnumber"/>
+      </INDEXES>
     </TABLE>
     <TABLE NAME="peerassessment_ratings" COMMENT="Default comment for the table, please edit me">
       <FIELDS>
@@ -35,12 +57,15 @@
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="ratedby" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="Userid of user who made the rating"/>
         <FIELD NAME="groupid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="ID of the group the user(by userid) made the rating against"/>
+        <FIELD NAME="criterion" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="ID of the criterion this rating is for"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="criterion" TYPE="foreign" FIELDS="criterion" REFTABLE="peerassessment_criteria" REFFIELDS="id"/>
       </KEYS>
       <INDEXES>
         <INDEX NAME="user_index" UNIQUE="false" FIELDS="userid"/>
+        <INDEX NAME="one_rating" UNIQUE="true" FIELDS="peerassessment, groupid, ratedby, userid, criterion" COMMENT="One rating per rater, ratee and criterion within a group"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="peerassessment_comments" COMMENT="Holds the comments that have been made by a student on a rating form.">

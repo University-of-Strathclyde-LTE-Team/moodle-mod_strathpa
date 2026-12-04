@@ -29,7 +29,7 @@ use stdClass;
 /**
  * Manages all of the responses and calculation of peer assessment ratings
  * for a particular group.
- * @author igs03102
+ * @author Michael Hughes
  *
  * @package mod_peerassessment
  */
@@ -60,6 +60,10 @@ class peerassessment {
                                  */
     private $instance, $groupid) {
         global $DB;
+        if (is_numeric($this->instance)) {
+            // Accept an activity id as well as an activity record.
+            $this->instance = $DB->get_record('peerassessment', ['id' => $this->instance], '*', MUST_EXIST);
+        }
         if (!$group = groups_get_group($groupid)) {
             throw new moodle_exception('unabletoloadgroups', 'peerassessment');
         }
@@ -76,24 +80,62 @@ class peerassessment {
         return $this->$name;
     }*/
 
+    /** @var stdClass[]|null The activity's Criteria, keyed by id, in order. */
+    private $criteria;
+
     /**
-     * Fetch the ratings for this group's instance (from the DB if necessary);
-     * Array is indexed by the *target* of the rating, not who rated them.
+     * The activity's Criteria, in order.
+     *
+     * @return stdClass[] Criterion records keyed by id.
      */
-    public function get_ratings() {
+    public function get_criteria(): array {
+        if ($this->criteria === null) {
+            $this->criteria = criteria::get_for_activity($this->instance->id);
+        }
+        return $this->criteria;
+    }
+
+    /**
+     * The id of the activity's first Criterion.
+     *
+     * Used where code still deals with a single Criterion (e.g. the report until GitHub #10).
+     *
+     * @return int
+     */
+    public function get_first_criterion_id(): int {
+        $criteria = $this->get_criteria();
+        if (empty($criteria)) {
+            throw new moodle_exception('criteria_error_none', 'peerassessment');
+        }
+        return (int) array_key_first($criteria);
+    }
+
+    /**
+     * Fetch the ratings for one Criterion in this group (from the DB if necessary).
+     *
+     * Array is indexed by "ratee:rater", i.e. the *target* of the rating first.
+     *
+     * @param int|null $criterionid Criterion to fetch; defaults to the first Criterion.
+     * @return array
+     */
+    public function get_ratings(?int $criterionid = null) {
         global $DB;
+        $criterionid = $criterionid ?? $this->get_first_criterion_id();
+        if (isset($this->ratings[$criterionid])) {
+            return $this->ratings[$criterionid];
+        }
         peerassessment_trace("Loading Ratings for PA: {$this->instance->id}, group {$this->group->id}", DEBUG_DEVELOPER);
         $memberids = array_keys($this->get_members());
 
         if (empty($memberids)) {
             peerassessment_trace("No members found for group {$this->group->id}", DEBUG_DEVELOPER);
-            $this->ratings = [];
-            return $this->ratings;
+            $this->ratings[$criterionid] = [];
+            return $this->ratings[$criterionid];
         }
         peerassessment_trace("Member ids: " . implode(',', $memberids), DEBUG_DEVELOPER);
         [$uselect, $uparams] = $DB->get_in_or_equal($memberids);
-        $select = "userid {$uselect} AND groupid = ? AND peerassessment = ?";
-        $params = array_merge($uparams, [$this->group->id, $this->instance->id]);
+        $select = "userid {$uselect} AND groupid = ? AND peerassessment = ? AND criterion = ?";
+        $params = array_merge($uparams, [$this->group->id, $this->instance->id, $criterionid]);
 
         $dbratings = $DB->get_records_select('peerassessment_ratings', $select, $params);
 
@@ -113,8 +155,8 @@ class peerassessment {
                 }
             }
         }
-        $this->ratings = $tmpratings;
-        return $this->ratings;
+        $this->ratings[$criterionid] = $tmpratings;
+        return $this->ratings[$criterionid];
     }
     /**
      * Return the underlying DB record.
@@ -124,8 +166,10 @@ class peerassessment {
         return $this->instance;
     }
     /**
-     * Returns array of ratings awarded by $userid, indexed by the ratee userid.
-     * @params int $userid
+     * Returns the ratings awarded by $userid, indexed by ratee userid and then criterion id.
+     *
+     * @param int $userid
+     * @return array[] [rateeid => [criterionid => rating record]]
      */
     public function get_myratings($userid) {
         global $DB;
@@ -137,7 +181,7 @@ class peerassessment {
 
         $o = [];
         foreach ($myratings as $r) {
-            $o[$r->userid] = $r;
+            $o[$r->userid][$r->criterion] = $r;
         }
         return $o;
     }
@@ -180,9 +224,8 @@ class peerassessment {
                     $isupdate &= true;
                     $DB->update_record('peerassessment_ratings', $r);
                 }
-                $key = "{$r->ratedby}:{$r->userid}";
-                $this->ratings[$key] = $r;
             }
+            $this->ratings = null;
         }
         if ($this->dbcomment !== null) {
             /*             if (debugging("Student comment is set",  DEBUG_DEVELOPER)) {
@@ -236,27 +279,25 @@ class peerassessment {
      *
      * This can be called as many timesas you like, the data is only persisted to the DB
      * when save_ratings() is called.
-     * @param int $userid
-     * @param unknown $value
-     * @param string $ratedbyuserid
+     * @param int $userid The Ratee.
+     * @param int $value
+     * @param int|false $ratedbyuserid The Rater; defaults to the current user.
+     * @param int|null $criterionid The Criterion; defaults to the first Criterion.
      * @throws invalid_rating_exception Thrown if the rating isn't valid (e.g. users aren't in the group);
      */
-    public function rate($userid, $value, $ratedbyuserid = false) {
+    public function rate($userid, $value, $ratedbyuserid = false, ?int $criterionid = null) {
         global $USER, $DB;
         if ($ratedbyuserid === false) {
             $ratedbyuserid = $USER->id;
         };
-
-        if ($this->ratings === null) {
-            peerassessment_trace("Ratings not yet loaded", DEBUG_DEVELOPER);
-            $this->get_ratings();
-        }
+        $criterionid = $criterionid ?? $this->get_first_criterion_id();
+        $ratings = $this->get_ratings($criterionid);
 
         $key = "{$userid}:{$ratedbyuserid}";
         peerassessment_trace("Attempting to rate {$key} : {$value}", DEBUG_DEVELOPER);
-        if (isset($this->ratings[$key])) {
+        if (isset($ratings[$key])) {
             peerassessment_trace("Rating found for {$key}", DEBUG_DEVELOPER);
-            $r = $this->ratings[$key];
+            $r = clone $ratings[$key];
         } else {
             peerassessment_trace("Rating not found for {$key}", DEBUG_DEVELOPER);
             $r = new stdClass();
@@ -264,10 +305,11 @@ class peerassessment {
             $r->userid = $userid;
             $r->ratedby = $ratedbyuserid;
             $r->groupid = $this->group->id;
+            $r->criterion = $criterionid;
         }
         $r->rating = $value;
         $r->timemodified = time();
-        $key = "{$ratedbyuserid}|{$userid}";
+        $key = "{$ratedbyuserid}|{$userid}|{$criterionid}";
         $this->validate_rating($r);
         $this->dbratings[$key] = $r;
     }
@@ -288,7 +330,7 @@ class peerassessment {
             'ratedby' => $byuserid,
             'groupid' => $this->group->id,
         ]);
-        unset($this->ratings);
+        $this->ratings = null;
         // We should remove the comment too!
 
         // Log this occurence.
@@ -342,7 +384,121 @@ class peerassessment {
             );
         }
 
-        // TODO check that rating is a valid value on the scale / points
+        // Check the Criterion belongs to this activity.
+        if (!isset($this->get_criteria()[$rating->criterion ?? 0])) {
+            throw new invalid_rating_exception('invalidcriterion', 'peerassessment');
+        }
+
+        // Check the value is on the activity's Rating scale.
+        $value = $rating->rating;
+        if (!is_numeric($value) || (int) $value != $value || $value < 1 || $value > $this->get_max_rating()) {
+            throw new invalid_rating_exception('invalidratingvalue', 'peerassessment');
+        }
+    }
+
+    /**
+     * The highest value a Rating can take on the activity's Rating scale.
+     *
+     * Points ratings run 1..points; scale ratings run 1..number of scale items.
+     *
+     * @return int
+     */
+    public function get_max_rating(): int {
+        global $DB;
+        $ratingscale = (int) $this->instance->ratingscale;
+        if ($ratingscale >= 0) {
+            return $ratingscale;
+        }
+        $scale = $DB->get_field('scale', 'scale', ['id' => -$ratingscale]);
+        return $scale === false ? 0 : count(explode(',', $scale));
+    }
+
+    /**
+     * The choices on the activity's Rating scale, lowest first.
+     *
+     * @return ratingelement[] Each with rating (the stored value) and name (what to show).
+     */
+    public function get_scale_items(): array {
+        global $DB;
+        $ratingscale = (int) $this->instance->ratingscale;
+        if ($ratingscale < 0) {
+            $scale = $DB->get_field('scale', 'scale', ['id' => -$ratingscale]);
+            return $scale === false ? [] : array_values(self::make_ratings_for_template_from_list($scale));
+        }
+        $items = [];
+        for ($i = 1; $i <= $ratingscale; $i++) {
+            $r = new ratingelement();
+            $r->rating = $i;
+            $r->name = ' ' . $i . '/' . $ratingscale . ' ';
+            $items[] = $r;
+        }
+        return $items;
+    }
+
+    /**
+     * Format a stored Rating value for display.
+     *
+     * @param int|null $value
+     * @return string|null Scale ratings show the scale item and value; points show the value.
+     */
+    public function format_rating($value): ?string {
+        if ($value === null) {
+            return null;
+        }
+        if ((int) $this->instance->ratingscale >= 0) {
+            return (string) $value;
+        }
+        $items = $this->get_scale_items();
+        $item = $items[(int) $value - 1] ?? null;
+        if ($item === null) {
+            return (string) $value;
+        }
+        return get_string('scaledisplayformat', 'peerassessment', ['text' => $item->name, 'value' => $value]);
+    }
+
+    /**
+     * Save a Rater's whole Submission: a Rating for every Ratee on every Criterion, plus a Comment.
+     *
+     * Submissions are all or nothing (see CONTEXT.md): if any Rating is missing, or any Ratee or
+     * Criterion is unknown, nothing is saved.
+     *
+     * @param int $raterid
+     * @param array $values Rating values as [rateeid => [criterionid => value]].
+     * @param string $comment
+     * @return void
+     * @throws invalid_rating_exception If the Submission is incomplete or contains unknown entries.
+     */
+    public function submit(int $raterid, array $values, string $comment): void {
+        $memberids = array_keys($this->get_members());
+        $criterionids = array_keys($this->get_criteria());
+
+        $unknownratees = array_diff(array_keys($values), $memberids);
+        if ($unknownratees) {
+            throw new invalid_rating_exception('notamemberofgroup_warning', 'peerassessment', '', (object) [
+                'affecteduserid' => reset($unknownratees),
+                'groupid' => $this->group->id,
+            ]);
+        }
+        foreach ($memberids as $rateeid) {
+            $given = $values[$rateeid] ?? [];
+            if (array_diff(array_keys($given), $criterionids)) {
+                throw new invalid_rating_exception('invalidcriterion', 'peerassessment');
+            }
+            foreach ($criterionids as $criterionid) {
+                if (!isset($given[$criterionid]) || $given[$criterionid] === '') {
+                    throw new invalid_rating_exception('incompletesubmission', 'peerassessment');
+                }
+            }
+        }
+
+        $this->clear_rating_queue();
+        foreach ($memberids as $rateeid) {
+            foreach ($criterionids as $criterionid) {
+                $this->rate($rateeid, $values[$rateeid][$criterionid], $raterid, $criterionid);
+            }
+        }
+        $this->comment($raterid, $comment);
+        $this->save_ratings();
     }
     private $dbcomment;
     /**
@@ -433,9 +589,16 @@ class peerassessment {
     }
     /**
      * Get the average rating for a given student.
+     *
+     * With no Criterion given, this averages over all Criteria. Because Submissions are all or
+     * nothing, that equals the mean of the student's Criterion results (their Overall result).
+     *
+     * @param int $userid
      * @param bool $includeself Include ratings user has made of themself.
+     * @param int|null $criterionid Limit to one Criterion.
+     * @return float|null
      */
-    public function get_student_average_rating_received($userid, $includeself = false) {
+    public function get_student_average_rating_received($userid, $includeself = false, ?int $criterionid = null) {
         global $DB;
         $memberids = array_keys($this->get_members());
         if (empty($memberids)) {
@@ -454,8 +617,12 @@ class peerassessment {
         $params = array_merge($params, $uparams);
         if (!$includeself) {
             peerassessment_trace('Excluding self', DEBUG_DEVELOPER);
-            $sql .= "AND pa.ratedby <> ?";
+            $sql .= " AND pa.ratedby <> ?";
             $params[] = $userid;
+        }
+        if ($criterionid !== null) {
+            $sql .= " AND pa.criterion = ?";
+            $params[] = $criterionid;
         }
         $rs = $DB->get_record_sql($sql, $params);
         peerassessment_trace("User {$userid} average rating awarded: {$rs->average}", DEBUG_DEVELOPER);
@@ -466,8 +633,10 @@ class peerassessment {
      * Get the average rating *given* by a student.
      * @param int $userid ID of the user giving the rating.
      * @param bool $includeself Include ratings use has made of themself.
+     * @param int|null $criterionid Limit to one Criterion.
+     * @return float|null
      */
-    public function get_student_average_rating_given($userid, $includeself = false) {
+    public function get_student_average_rating_given($userid, $includeself = false, ?int $criterionid = null) {
         global $DB;
         $memberids = array_keys($this->get_members());
         if (empty($memberids)) {
@@ -487,8 +656,12 @@ class peerassessment {
         $params = array_merge($params, $uparams);
         if (!$includeself) {
             peerassessment_trace('Excluding self', DEBUG_DEVELOPER);
-            $sql .= "AND pa.userid <> ?";
+            $sql .= " AND pa.userid <> ?";
             $params[] = $userid;
+        }
+        if ($criterionid !== null) {
+            $sql .= " AND pa.criterion = ?";
+            $params[] = $criterionid;
         }
 
         $rs = $DB->get_record_sql($sql, $params);
@@ -543,19 +716,21 @@ class peerassessment {
         return $outarray;
     }
     /**
-     * Extracts the rater and ratee from a string that fits the form "rating_X|Y"
-     * @param unknown $string
-     * @return ratingelement|NULL
+     * Extracts the rater, ratee and criterion from a form field name of the form "rating_X|Y|C".
+     *
+     * @param string $key
+     * @return ratingelement|null Null if the key is not a well-formed rating field.
      */
-    static function extract_rating_values($key) {
-        if (str_starts_with(strtolower((string) $key), 'rating_')) {
-            $target = substr(strtolower((string) $key), 7);
-             [$rater, $ratee] = explode("|", $target);
-            $r = new ratingelement();
-            $r->rater = $rater;
-            $r->ratee = $ratee;
-            return $r;
+    public static function extract_rating_values($key) {
+        if (!str_starts_with(strtolower((string) $key), 'rating_')) {
+            return null;
         }
-        return null;
+        $parts = explode('|', substr((string) $key, 7));
+        if (count($parts) !== 3 || array_filter($parts, fn($p) => !ctype_digit($p))) {
+            return null;
+        }
+        $r = new ratingelement();
+        [$r->rater, $r->ratee, $r->criterion] = array_map('intval', $parts);
+        return $r;
     }
 }

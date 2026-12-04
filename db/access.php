@@ -50,6 +50,16 @@ $capabilities = [
           'teacher' => CAP_ALLOW,
       ],
     ],
+    // Unlock an activity's criteria after students have rated them (GitHub #8).
+    'mod/peerassessment:unlockcriteria' => [
+      'riskbitmask' => RISK_DATALOSS,
+      'captype' => 'write',
+      'contextlevel' => module::LEVEL,
+      'archetypes' => [
+          'manager' => CAP_ALLOW,
+          'editingteacher' => CAP_ALLOW,
+      ],
+    ],
     'mod/peerassessment:deleteratings' => [
       'riskbitmask' => RISK_PERSONAL,
       'captype' => 'write',

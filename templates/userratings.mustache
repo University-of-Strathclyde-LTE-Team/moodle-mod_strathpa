@@ -1,32 +1,45 @@
 {{!
-@template mod_peerassessment/ratings
+@template mod_peerassessment/userratings
 Displays Ratings table
 }}
 <div class="container-fluid">
     <div class="row">
-        <div class="col-xs-12 col-md-6 col-sm-6">
-            <table class='table-responsive mod_peerassessment ratingtable'>
+        <div class="col-12 col-sm-6">
+            <div class="table-responsive">
+            <table class='mod_peerassessment ratingtable'>
                 <thead>
-                    <tr><th colspan="2">Name</th><th class='ratingcell'>Rated</th></tr>
+                    <tr><th colspan="2">Name</th>
+                    {{#criteriaheadings}}
+                        <th class='ratingcell'>
+                            {{name}}
+                            {{#description}}
+                            <div class="mod_peerassessment criteriondescription small text-muted fw-normal">{{{description}}}</div>
+                            {{/description}}
+                        </th>
+                    {{/criteriaheadings}}
+                    </tr>
                 </thead>
                 <tbody>
-                    {{#myratings}} 
+                    {{#myratings}}
                     <tr>
                         <td>{{{userpicture}}}</td>
                         <th>{{lastname}}, {{firstname}}</th>
+                        {{#ratings}}
                         <td class='ratingcell'>{{rating}}</td>
+                        {{/ratings}}
                     </tr>
                     {{/myratings}}
                     <tr>
                         <th colspan="2">Average Given</th>
-                        <td class='ratingcell'>{{averagerating_given}}</td>
+                        <td class='ratingcell' colspan="{{criteriacount}}">{{averagerating_given}}</td>
                     </tr>
                 </tbody>
             </table>
+            </div>
         </div>
-        <div class="col-xs-12 col-md-6 col-sm-6">
+        <div class="col-12 col-sm-6">
             <h3>{{#str}}comment, peerassessment{{/str}}</h3>
-            <div class="well" style="">
+            <div class="card card-body">
                 {{#comment}}
                     {{studentcomment}}
                 {{/comment}}
