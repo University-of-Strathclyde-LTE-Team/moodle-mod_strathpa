@@ -7,7 +7,8 @@ Displays UI for recording a user's peer ratings
 <input type="hidden" name="rate" value="rate"/>
 <input type="hidden" name="groupid" value="{{groupid}}"/>
 <input type="hidden" name="sesskey" value="{{sesskey}}"/>
-<table class='table-responsive mod_peerassessment ratingtable'>
+<div class="table-responsive">
+<table class='mod_peerassessment ratingtable'>
 <thead>
 <tr><th colspan="2">Rate</th><th colspan="{{scalecount}}">{{scalename}}</th></tr>
 <tr><th colspan="2">Name</th>
@@ -22,7 +23,8 @@ Displays UI for recording a user's peer ratings
 <th class="{{#self}}self{{/self}}">{{lastname}}, {{firstname}}</th>
 {{#scaleitems}}
 <td class='mod_peerassessment rateui ratingcell'>
-<input type="radio" name="rating_{{rater}}|{{ratee}}" value="{{rating}}" required></input>
+<input type="radio" id="rating_{{rater}}_{{ratee}}_{{rating}}" name="rating_{{rater}}|{{ratee}}" value="{{rating}}" required></input>
+<label for="rating_{{rater}}_{{ratee}}_{{rating}}" class="visually-hidden">{{lastname}}, {{firstname}}: {{name}}</label>
 </td>
 {{/scaleitems}}
 </tr>
@@ -30,7 +32,8 @@ Displays UI for recording a user's peer ratings
 <tr>
 </tbody>
 </table>
-<div class="form-group">
+</div>
+<div class="mb-3">
 <label for="comment">Comment</label>
 <textarea class="form-control" name="comment" rows="4" cols="30" required></textarea>
 </div>

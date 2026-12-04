@@ -23,9 +23,9 @@
  * @author Michael Hughes
  * @author Viktor Dorfler
  */
-$plugin->version = 2024060301;
-$plugin->release = 'v14.3';
-$plugin->requires = 2023100900; // Requires Moodle version 4.3.
+$plugin->version = 2026102200;
+$plugin->release = 'v15.0';
+$plugin->requires = 2025100600; // Requires Moodle version 5.1
 $plugin->maturity = MATURITY_ALPHA;
 $plugin->component = 'mod_peerassessment';
 $plugin->cron = 0;

@@ -56,13 +56,19 @@ $string['eventratingcreated'] = 'Rating Created';
 $string['eventratingdeleted'] = 'Rating Deleted';
 $string['eventratingupdated'] = 'Rating Updated';
 
+$string['fixcourse'] = 'Go to course settings';
+$string['fixactivity'] = 'Go to activity settings';
 $string['frequency'] = 'Frequency';
 $string['frequency_help'] = 'How often can users complete this activity';
 $string['frequencyonce'] = 'Once';
 $string['frequencyweekly'] = 'Weekly';
 $string['introduction'] = 'Introduction';
-$string['issues_staff'] = 'The following problems were identified:';
-$string['issues_student'] = 'This activity has not been configured correctly, please ask your lecturer to access this page and a list of identified issues for them to address will be displayed.';
+$string['issue_activitygroupmode'] = 'Peer assessment needs groups. Set this activity\'s group mode to "Separate groups" or "Visible groups". {$a}';
+$string['issue_coursegroupmodeforced'] = 'Peer assessment needs groups, but this course forces all activities to use "No groups". {$a}';
+$string['issue_nogroupmode'] = 'Peer assessment needs groups, but neither this course nor this activity uses them. Set the group mode to "Separate groups" or "Visible groups". {$a}';
+$string['issue_noratingscale'] = 'No rating scale is selected, so students have nothing to rate their peers with. Choose a scale or points in the activity settings.';
+$string['issues_staff'] = 'Students can\'t use this activity yet. Please fix the following:';
+$string['issues_student'] = 'This activity isn\'t ready yet. Please check back later or ask your lecturer to check this activity.';
 $string['heading_viewcomment'] = '{$a->activity} - {$a->groupname} - {$a->username}';
 $string['lowerbound'] = 'Lower bound';
 $string['lowerbound_help'] = 'Highlight average ratings equal or less than this value.
@@ -96,6 +102,7 @@ $string['multiplecommentsfounderror'] = 'Multiple comments were found against th
 # Comments; {$a->count}, Userid: {$a->userid}, Instanceid: {$a->instanceid}
 ';
 $string['pagradetypeheader'] = 'Grading Scale/Points';
+$string['points'] = 'Points';
 $string['ratedallgroups'] = 'Rated all groups';
 $string['ratedanygroup'] = 'Rated any group';
 $string['ratingscale'] = 'Scale to rate peers against';
@@ -107,6 +114,7 @@ If you select **Point**, then there will be a single option for each integer val
 $string['resetpeerassessmentall'] = 'Delete All Peer Ratings';
 $string['switchgroups'] = 'Switch Group';
 $string['toolate'] = 'You are too late to complete this activity.';
+$string['viewcomment'] = 'View Comment';
 $string['viewreport'] = 'View Report';
 $string['unknownformat'] = 'Unknown export format';
 /* Strings from pagrade form element */

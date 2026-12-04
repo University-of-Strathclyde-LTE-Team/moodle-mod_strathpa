@@ -181,31 +181,36 @@ $problems = [];
 if (groups_get_activity_groupmode($cm) == 0) {
     if (groups_get_course_groupmode($course) == 0) {
         $fixurl = new moodle_url('/course/edit.php', [ 'id' => $course->id]);
+        $fixlink = $OUTPUT->action_link($fixurl, get_string('fixcourse', 'peerassessment'));
         if ($course->groupmodeforce == 1) {
-            $problems[] = 'Course group settings are forced to "No Groups". ' . $OUTPUT->action_link($fixurl, 'Fix Issue');
+            $problems[] = get_string('issue_coursegroupmodeforced', 'peerassessment', $fixlink);
         } else {
-            $problems[] = 'Course & Activity group settings are set to "No Groups". ' . $OUTPUT->action_link($fixurl, 'Fix Issue');
+            $problems[] = get_string('issue_nogroupmode', 'peerassessment', $fixlink);
         }
     } else {
         // course is set to a group mode, but the local activity isn't
-        $fixurl = new moodle_url('/mod/edit.php', [ 'id' => $cm->id]);
-        $problems[] = 'Activity requires Group mode to be set to either Separate or Visible groups. ' . $OUTPUT->action_link($fixurl, 'Fix Issue');
-        ;
+        $fixurl = new moodle_url('/course/modedit.php', ['update' => $cm->id]);
+        $fixlink = $OUTPUT->action_link($fixurl, get_string('fixactivity', 'peerassessment'));
+        $problems[] = get_string('issue_activitygroupmode', 'peerassessment', $fixlink);
     }
 }
 if ($pa->ratingscale == 0) {
-    $problems[] = "Rating Scale Type is to None. This means there will be no options for the students to rate against.";
+    $problems[] = get_string('issue_noratingscale', 'peerassessment');
 }
 if ($problems !== []) {
     $PAGE->set_url('/mod/peerassessment/view.php', ['id' => $id]);
     $editlink = new moodle_url('/course/modedit.php', ['update' => $id, 'return' => 1]);
-    $btn = $OUTPUT->single_button($editlink, get_string('editsettings'));
+    $btn = $OUTPUT->single_button($editlink, get_string('editsettings'), 'post', ['type' => single_button::BUTTON_PRIMARY]);
 
     echo $OUTPUT->header();
     echo $OUTPUT->heading($pa->name);
     if ($canmanage) {
         $PAGE->set_button($btn);
-        echo $OUTPUT->box_start('generalbox bg-danger');
+        $attributes = [
+            'role' => 'alert',
+            'data-aria-autofocus' => 'true',
+        ];
+        echo $OUTPUT->box_start('generalbox alert alert-danger', null, $attributes);
         echo html_writer::tag('p', get_string('issues_staff', 'peerassessment'));
         echo html_writer::start_tag('ol');
         foreach ($problems as $p) {
@@ -215,7 +220,7 @@ if ($problems !== []) {
         echo $btn;
         echo $OUTPUT->box_end();
     } else {
-        echo $OUTPUT->box(get_string('issues_student', 'peerassessment'), 'generalbox bg-warning');
+        echo $OUTPUT->box(get_string('issues_student', 'peerassessment'), 'generalbox alert alert-warning');
     }
     echo $OUTPUT->footer();
     exit();
@@ -299,7 +304,7 @@ if ($group) {
     } else {
         // we have a points system.
         peerassessment_trace("Rating is via Points");
-        $scalename = "Points";
+        $scalename = get_string('points', 'peerassessment');
 
         $scaleitems = [];
         for ($i = 1; $i <= $scaleid; $i++) {
@@ -375,7 +380,7 @@ if ($group) {
                 if ($islongcomment) {
                     $mdata['commentlink'] = $OUTPUT->action_link(
                         $commentlinkurl->out(false, []),
-                        'View Comment',
+                        get_string('viewcomment', 'peerassessment'),
                         null,
                         ['title' => $commenttext]
                     );
