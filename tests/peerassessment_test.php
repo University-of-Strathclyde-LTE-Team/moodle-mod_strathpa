@@ -23,7 +23,7 @@ use moodle_exception;
 
 /**
  *
- * @author igs03102
+ * @author Michael Hughes
  * @group mod_peerassessment
  * @package mod_peerassessment
  */
