@@ -29,7 +29,7 @@ use stdClass;
 /**
  * Manages all of the responses and calculation of peer assessment ratings
  * for a particular group.
- * @author igs03102
+ * @author Michael Hughes
  *
  * @package mod_peerassessment
  */
