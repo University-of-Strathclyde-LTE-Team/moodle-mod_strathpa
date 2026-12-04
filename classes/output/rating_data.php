@@ -108,7 +108,7 @@ class rating_data {
     }
 
     /**
-     * Criterion column headings.
+     * Criterion column headings: each Criterion's Name and, if it has one, its formatted Description.
      *
      * @param peerassessment $painstance
      * @param module $context
@@ -117,7 +117,11 @@ class rating_data {
     public static function criteria_headings(peerassessment $painstance, module $context): array {
         $headings = [];
         foreach ($painstance->get_criteria() as $criterion) {
-            $headings[] = ['name' => format_string($criterion->name, true, ['context' => $context])];
+            $headings[] = [
+                'name' => format_string($criterion->name, true, ['context' => $context]),
+                'description' => trim((string) $criterion->description) === '' ? '' :
+                    format_text($criterion->description, $criterion->descriptionformat, ['context' => $context]),
+            ];
         }
         return $headings;
     }

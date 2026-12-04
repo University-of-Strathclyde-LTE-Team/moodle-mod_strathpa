@@ -10,7 +10,12 @@ Displays Ratings table
                 <thead>
                     <tr><th colspan="2">Name</th>
                     {{#criteriaheadings}}
-                        <th class='ratingcell'>{{name}}</th>
+                        <th class='ratingcell'>
+                            {{name}}
+                            {{#description}}
+                            <div class="mod_peerassessment criteriondescription small text-muted fw-normal">{{{description}}}</div>
+                            {{/description}}
+                        </th>
                     {{/criteriaheadings}}
                     </tr>
                 </thead>

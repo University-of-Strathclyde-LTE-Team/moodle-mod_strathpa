@@ -84,3 +84,24 @@ Feature: Users can rate members of their groups.
     And I press "Submit Ratings"
     Then I should not see "You have rated your peers."
     And "Submit Ratings" "button" should exist
+
+  @javascript
+  Scenario: Criterion descriptions appear in the table of ratings given
+    Given the following "activities" exist:
+      | activity       | name | intro           | idnumber | groupmode | course | ratingscale | criteria                    |
+      | peerassessment | PA 2 | Peer assessment | pa2      | 1         | C1     | 5           | Contribution, Communication |
+    And I am on the "pa2" "Activity editing" page logged in as "teacher"
+    And I set the field "Criterion 1 description" to "Did their share of the work"
+    And I press "Save and return to course"
+    And I log out
+    And I am on the "pa2" "Activity" page logged in as "student1"
+    When I click on "Contribution: student1, student: 3/5" "radio"
+    And I click on "Contribution: student2, student: 4/5" "radio"
+    And I click on "Contribution: student3, student: 5/5" "radio"
+    And I click on "Communication: student1, student: 1/5" "radio"
+    And I click on "Communication: student2, student: 2/5" "radio"
+    And I click on "Communication: student3, student: 2/5" "radio"
+    And I set the field "comment" to "Good team."
+    And I press "Submit Ratings"
+    Then I should see "You have rated your peers."
+    And I should see "Did their share of the work" in the "Contribution" "table_row"
