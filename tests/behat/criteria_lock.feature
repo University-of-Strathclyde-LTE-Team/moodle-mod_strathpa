@@ -50,6 +50,7 @@ Feature: Criteria are locked once students have rated
     Given I am on the "pa1" "Activity editing" page logged in as "teacher"
     When I press "Unlock criteria"
     Then I should see "Criteria unlocked"
+    And I should see "does not change or remove the ratings students have already given"
     And I set the field "Criterion 1 name" to "Effort"
     And I press "Save and return to course"
     And I should see "Give a reason for changing the criteria."

@@ -225,7 +225,10 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         }
 
         if ($unlocked) {
-            $mform->getElement('criterialockstatus')->setText(get_string('criteria_unlocked', 'peerassessment'));
+            // Editing a rated Criterion keeps its Ratings, so warn that they will show against the new wording.
+            $status = get_string('criteria_unlocked', 'peerassessment') .
+                \html_writer::div(get_string('criteria_editwarning', 'peerassessment'), 'alert alert-warning mt-2');
+            $mform->getElement('criterialockstatus')->setText($status);
             $mform->removeElement(criteria::FIELD_UNLOCK);
             $mform->setConstant(criteria::FIELD_UNLOCKED, 1);
             return;

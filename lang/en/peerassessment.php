@@ -16,6 +16,7 @@
 
 $string['addcriterion'] = 'Add another criterion';
 $string['criteria'] = 'Criteria';
+$string['criteria_editwarning'] = 'Changing a criterion\'s name or description does not change or remove the ratings students have already given for it. Those ratings will be shown against the new wording. Removing a criterion deletes its ratings.';
 $string['criteria_error_confirmremoval'] = 'Removing {$a->names} deletes {$a->count} rating(s) that students have already given. Tick the box to confirm.';
 $string['criteria_error_itemnumbers'] = 'This activity has used up the grade items available for criteria.';
 $string['criteria_error_nameduplicate'] = 'Each criterion needs a different name.';
