@@ -1,5 +1,5 @@
 {{!
-@template mod_peerassessment/ratings
+@template mod_peerassessment/userratings
 Displays Ratings table
 }}
 <div class="container-fluid">
@@ -8,19 +8,25 @@ Displays Ratings table
             <div class="table-responsive">
             <table class='mod_peerassessment ratingtable'>
                 <thead>
-                    <tr><th colspan="2">Name</th><th class='ratingcell'>Rated</th></tr>
+                    <tr><th colspan="2">Name</th>
+                    {{#criteriaheadings}}
+                        <th class='ratingcell'>{{name}}</th>
+                    {{/criteriaheadings}}
+                    </tr>
                 </thead>
                 <tbody>
-                    {{#myratings}} 
+                    {{#myratings}}
                     <tr>
                         <td>{{{userpicture}}}</td>
                         <th>{{lastname}}, {{firstname}}</th>
+                        {{#ratings}}
                         <td class='ratingcell'>{{rating}}</td>
+                        {{/ratings}}
                     </tr>
                     {{/myratings}}
                     <tr>
                         <th colspan="2">Average Given</th>
-                        <td class='ratingcell'>{{averagerating_given}}</td>
+                        <td class='ratingcell' colspan="{{criteriacount}}">{{averagerating_given}}</td>
                     </tr>
                 </tbody>
             </table>

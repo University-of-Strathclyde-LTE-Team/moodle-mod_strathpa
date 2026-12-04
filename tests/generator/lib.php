@@ -35,6 +35,10 @@ class mod_peerassessment_generator extends testing_module_generator {
                 'upperbound' => 4.5,
                 'groupmode' => 1,
         ];
+        // Allow Behat to give criteria as a comma-separated list of names.
+        if (isset($record->criteria) && is_string($record->criteria)) {
+            $record->criteria = array_map('trim', explode(',', $record->criteria));
+        }
         foreach ($defaultsettings as $name => $value) {
             if (!isset($record->{$name})) {
                 $record->{$name} = $value;

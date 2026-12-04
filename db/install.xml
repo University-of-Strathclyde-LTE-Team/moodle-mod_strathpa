@@ -22,44 +22,11 @@
         <FIELD NAME="ratingscale" TYPE="int" LENGTH="11" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="completionrating" TYPE="int" LENGTH="1" NOTNULL="false" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="lastcriterionitemnumber" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Highest grade itemnumber ever allocated to a criterion, so itemnumbers are never reused"/>
+        <FIELD NAME="selfratingcounts" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Whether self-ratings count towards grades. They are always collected."/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
       </KEYS>
-    </TABLE>
-    <TABLE NAME="peerassessment_ratings" COMMENT="Default comment for the table, please edit me">
-      <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="peerassessment" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="userid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="rating" TYPE="int" LENGTH="5" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="ratedby" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="Userid of user who made the rating"/>
-        <FIELD NAME="groupid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="ID of the group the user(by userid) made the rating against"/>
-      </FIELDS>
-      <KEYS>
-        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-      </KEYS>
-      <INDEXES>
-        <INDEX NAME="user_index" UNIQUE="false" FIELDS="userid"/>
-      </INDEXES>
-    </TABLE>
-    <TABLE NAME="peerassessment_comments" COMMENT="Holds the comments that have been made by a student on a rating form.">
-      <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="userid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="id of the user making the comment"/>
-        <FIELD NAME="peerassessment" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="ID of the peer assessment activity that the comment is related to."/>
-        <FIELD NAME="timemodified" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="time that the comment was last changed"/>
-        <FIELD NAME="timecreated" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="time that the comment as made"/>
-        <FIELD NAME="studentcomment" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="groupid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="ID of the group the user(by userid) made the comment against"/>
-      </FIELDS>
-      <KEYS>
-        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-      </KEYS>
-      <INDEXES>
-        <INDEX NAME="userid_pa_index" UNIQUE="false" FIELDS="userid, peerassessment"/>
-      </INDEXES>
     </TABLE>
     <TABLE NAME="peerassessment_criteria" COMMENT="Criteria that students rate each other against in a peer assessment activity.">
       <FIELDS>
@@ -79,6 +46,43 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="pa_itemnumber" UNIQUE="true" FIELDS="peerassessment, itemnumber"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="peerassessment_ratings" COMMENT="Default comment for the table, please edit me">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="peerassessment" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="rating" TYPE="int" LENGTH="5" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="ratedby" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="Userid of user who made the rating"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="ID of the group the user(by userid) made the rating against"/>
+        <FIELD NAME="criterion" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="ID of the criterion this rating is for"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="criterion" TYPE="foreign" FIELDS="criterion" REFTABLE="peerassessment_criteria" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="user_index" UNIQUE="false" FIELDS="userid"/>
+        <INDEX NAME="one_rating" UNIQUE="true" FIELDS="peerassessment, groupid, ratedby, userid, criterion" COMMENT="One rating per rater, ratee and criterion within a group"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="peerassessment_comments" COMMENT="Holds the comments that have been made by a student on a rating form.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="id of the user making the comment"/>
+        <FIELD NAME="peerassessment" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="ID of the peer assessment activity that the comment is related to."/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="time that the comment was last changed"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="time that the comment as made"/>
+        <FIELD NAME="studentcomment" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="groupid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="ID of the group the user(by userid) made the comment against"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid_pa_index" UNIQUE="false" FIELDS="userid, peerassessment"/>
       </INDEXES>
     </TABLE>
   </TABLES>

@@ -135,5 +135,37 @@ function xmldb_peerassessment_upgrade($oldversion = 0) {
 
         upgrade_mod_savepoint(true, 2026120400, 'peerassessment');
     }
+
+    if ($oldversion < 2026120500) {
+        // Multiple criteria (GitHub #6): ratings belong to a criterion; self-rating setting.
+        $table = new xmldb_table('peerassessment');
+        $after = 'lastcriterionitemnumber';
+        $field = new xmldb_field('selfratingcounts', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1', $after);
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $table = new xmldb_table('peerassessment_ratings');
+        $field = new xmldb_field('criterion', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'groupid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Point existing ratings at their activity's criterion, then remove duplicates so the
+        // one-rating-per-rater-ratee-criterion index can be created.
+        require_once("{$CFG->dirroot}/mod/peerassessment/db/upgradelib.php");
+        mod_peerassessment_upgrade_assign_rating_criteria();
+        mod_peerassessment_upgrade_remove_duplicate_ratings();
+
+        $key = new xmldb_key('criterion', XMLDB_KEY_FOREIGN, ['criterion'], 'peerassessment_criteria', ['id']);
+        $dbman->add_key($table, $key);
+
+        $index = new xmldb_index('one_rating', XMLDB_INDEX_UNIQUE, ['peerassessment', 'groupid', 'ratedby', 'userid', 'criterion']);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+
+        upgrade_mod_savepoint(true, 2026120500, 'peerassessment');
+    }
     return $result;
 }

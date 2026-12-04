@@ -36,9 +36,9 @@ Feature: Users can rate members of their groups.
     And I should see "student1, student"
     And I should see "student2, student"
     And I should see "student3, student"
-    When I click on "student1, student: 3/5" "radio"
-    And I click on "student2, student: 4/5" "radio"
-    And I click on "student3, student: 5/5" "radio"
+    When I click on "PA 1: student1, student: 3/5" "radio"
+    And I click on "PA 1: student2, student: 4/5" "radio"
+    And I click on "PA 1: student3, student: 5/5" "radio"
     And I set the field "comment" to "Everyone pulled their weight."
     And I press "Submit Ratings"
     Then I should see "You have rated your peers."
@@ -47,3 +47,40 @@ Feature: Users can rate members of their groups.
     And I should see "5" in the "student3, student" "table_row"
     And I should see "Everyone pulled their weight."
     And "Submit Ratings" "button" should not exist
+
+  @javascript
+  Scenario: User rates their peers on several criteria
+    Given the following "activities" exist:
+      | activity       | name | intro           | idnumber | groupmode | course | ratingscale | criteria                    |
+      | peerassessment | PA 2 | Peer assessment | pa2      | 1         | C1     | 5           | Contribution, Communication |
+    And I am on the "pa2" "Activity" page logged in as "student1"
+    Then I should see "Contribution"
+    And I should see "Communication"
+    When I click on "Contribution: student1, student: 3/5" "radio"
+    And I click on "Contribution: student2, student: 4/5" "radio"
+    And I click on "Contribution: student3, student: 5/5" "radio"
+    And I click on "Communication: student1, student: 1/5" "radio"
+    And I click on "Communication: student2, student: 2/5" "radio"
+    And I click on "Communication: student3, student: 2/5" "radio"
+    And I set the field "comment" to "Good team."
+    And I press "Submit Ratings"
+    Then I should see "You have rated your peers."
+    And I should see "3" in the "student1, student" "table_row"
+    And I should see "1" in the "student1, student" "table_row"
+    And I should see "4" in the "student2, student" "table_row"
+    And I should see "2" in the "student2, student" "table_row"
+    And I should see "5" in the "student3, student" "table_row"
+
+  @javascript
+  Scenario: A submission missing a criterion is not saved
+    Given the following "activities" exist:
+      | activity       | name | intro           | idnumber | groupmode | course | ratingscale | criteria                    |
+      | peerassessment | PA 2 | Peer assessment | pa2      | 1         | C1     | 5           | Contribution, Communication |
+    And I am on the "pa2" "Activity" page logged in as "student1"
+    When I click on "Contribution: student1, student: 3/5" "radio"
+    And I click on "Contribution: student2, student: 4/5" "radio"
+    And I click on "Contribution: student3, student: 5/5" "radio"
+    And I set the field "comment" to "Only half done."
+    And I press "Submit Ratings"
+    Then I should not see "You have rated your peers."
+    And "Submit Ratings" "button" should exist

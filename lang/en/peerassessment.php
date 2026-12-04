@@ -26,6 +26,9 @@ $string['criteriondelete'] = 'Delete criterion {no}';
 $string['criteriondescription'] = 'Criterion {no} description';
 $string['criterionname'] = 'Criterion {no} name';
 $string['criterionposition'] = 'Criterion {no} position';
+$string['incompletesubmission'] = 'Rate every group member, including yourself, on every criterion before submitting.';
+$string['invalidcriterion'] = 'That criterion does not belong to this activity.';
+$string['invalidratingvalue'] = 'That rating is not on this activity\'s scale.';
 $string['modulename'] = 'Group Peer Assessment';
 $string['modulenameplural'] = 'Group Peer Assessments';
 
@@ -86,6 +89,9 @@ $string['lowerbound'] = 'Lower bound';
 $string['lowerbound_help'] = 'Highlight average ratings equal or less than this value.
 
 Only available if rating scale is "point".';
+$string['privacy:metadata:peerassessment_ratings:criterion'] = 'The ID of the criterion the rating was given for.';
+$string['selfratingcounts'] = 'Self-ratings count towards grades';
+$string['selfratingcounts_help'] = 'Students always rate themselves as well as the other members of their group. If set to "Yes", those self-ratings are included when working out each student\'s grade. If set to "No", they are still collected and shown in the report, but left out of grades. Changing this setting recalculates all grades.';
 $string['upperbound'] = 'Upper bound';
 $string['upperbound_help'] = 'Highlight average ratings equal or greater than this value.
 

@@ -66,3 +66,67 @@ function mod_peerassessment_upgrade_create_default_criteria(): void {
     }
     $activities->close();
 }
+
+/**
+ * Point every rating without a criterion at its activity's first criterion (GitHub #6).
+ *
+ * Before multiple criteria, each activity had a single implicit criterion, which the 2026120400
+ * upgrade made explicit. Ratings made before that belong to it.
+ *
+ * @return void
+ */
+function mod_peerassessment_upgrade_assign_rating_criteria(): void {
+    global $DB;
+
+    $sql = "SELECT DISTINCT r.peerassessment
+              FROM {peerassessment_ratings} r
+             WHERE r.criterion = 0";
+    $activityids = $DB->get_fieldset_sql($sql);
+    foreach ($activityids as $paid) {
+        $first = $DB->get_records('peerassessment_criteria', ['peerassessment' => $paid], 'sortorder ASC, id ASC', 'id', 0, 1);
+        if (!$first) {
+            // Ratings left behind by a deleted activity; nothing to point them at.
+            continue;
+        }
+        $DB->set_field('peerassessment_ratings', 'criterion', reset($first)->id, ['peerassessment' => $paid, 'criterion' => 0]);
+    }
+}
+
+/**
+ * Remove duplicate ratings, keeping the most recent one for each rater, ratee and criterion (GitHub #6).
+ *
+ * Nothing used to stop the same rating being stored twice. Duplicates must go before the unique
+ * index is added.
+ *
+ * @return int Number of rows deleted.
+ */
+function mod_peerassessment_upgrade_remove_duplicate_ratings(): int {
+    global $DB;
+
+    $sql = "SELECT r.id, r.peerassessment, r.groupid, r.ratedby, r.userid, r.criterion
+              FROM {peerassessment_ratings} r
+              JOIN (
+                    SELECT peerassessment, groupid, ratedby, userid, criterion
+                      FROM {peerassessment_ratings}
+                  GROUP BY peerassessment, groupid, ratedby, userid, criterion
+                    HAVING COUNT(1) > 1
+                   ) d ON d.peerassessment = r.peerassessment AND d.groupid = r.groupid AND d.ratedby = r.ratedby
+                      AND d.userid = r.userid AND d.criterion = r.criterion
+          ORDER BY r.peerassessment, r.groupid, r.ratedby, r.userid, r.criterion, r.timemodified DESC, r.id DESC";
+    $rows = $DB->get_recordset_sql($sql);
+    $previous = null;
+    $delete = [];
+    foreach ($rows as $row) {
+        $key = "{$row->peerassessment}:{$row->groupid}:{$row->ratedby}:{$row->userid}:{$row->criterion}";
+        if ($key === $previous) {
+            $delete[] = $row->id;
+        }
+        $previous = $key;
+    }
+    $rows->close();
+
+    foreach (array_chunk($delete, 500) as $chunk) {
+        $DB->delete_records_list('peerassessment_ratings', 'id', $chunk);
+    }
+    return count($delete);
+}
