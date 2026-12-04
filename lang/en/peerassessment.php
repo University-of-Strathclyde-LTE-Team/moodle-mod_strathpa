@@ -33,6 +33,7 @@ $string['criteriaconfirmremoval'] = 'I understand that removing criteria deletes
 $string['criteriaunlockreason'] = 'Reason for changing the criteria';
 $string['criteriondelete'] = 'Delete criterion {no}';
 $string['criteriondescription'] = 'Criterion {no} description';
+$string['criteriongradeitemname'] = '{$a->activity}: {$a->criterion}';
 $string['criterionname'] = 'Criterion {no} name';
 $string['criterionposition'] = 'Criterion {no} position';
 $string['eventcriteriaunlocked'] = 'Criteria unlocked';

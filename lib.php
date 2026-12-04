@@ -120,9 +120,12 @@ function peerassessment_update_instance($data, $mform) {
         peerassessment_save_criteria($data, false, $context, $unlocked ? $reason : '');
     }
     peerassessment_grade_item_update($data);
-    // Whether Self-ratings count changes every grade, so recalculate them.
-    if (isset($data->selfratingcounts) && (int) $data->selfratingcounts !== (int) $before->selfratingcounts) {
-        peerassessment_update_grades($DB->get_record('peerassessment', ['id' => $data->id], '*', MUST_EXIST));
+    // Recalculate grades when there are Ratings: Criteria may have been added or removed (so criterion
+    // grade items appear or go), or whether Self-ratings count may have changed.
+    if ($locked) {
+        $record = $DB->get_record('peerassessment', ['id' => $data->id], '*', MUST_EXIST);
+        $record->cmidnumber = $data->cmidnumber ?? null;
+        peerassessment_update_grades($record);
     }
     return $returnid;
 }
@@ -190,143 +193,247 @@ function peerassessment_delete_instance($id) {
 }
 
 /**
- * Update activity grades
- * @category grade
+ * Update activity grades: the Overall result (item 0) and, with several Criteria, each Criterion result.
  *
- * @param stdClass $peerassessment Null means all peerassessments (with extra cmidnumber property)
- * @param number $userid specific user only, 0 means all
- * @param boolean $nullifnone If true and the user has no grade then a grade item with rawgrade == null will be inserted
+ * @category grade
+ * @param stdClass $peerassessment Activity record (cmidnumber is looked up if missing).
+ * @param int $userid Specific user only, 0 means all.
+ * @param bool $nullifnone If true and the user has no grade then a null grade is written.
+ * @return bool
  * @package mod_peerassessment
  */
 function peerassessment_update_grades($peerassessment = null, $userid = 0, $nullifnone = true) {
-    global $CFG, $DB;
+    global $CFG;
     require_once($CFG->libdir . '/gradelib.php');
     if (!isset($peerassessment->cmidnumber)) {
         $cm = get_coursemodule_from_instance("peerassessment", $peerassessment->id);
-        $peerassessment->cmidnumber = $cm->id;
+        $peerassessment->cmidnumber = $cm->idnumber;
     }
     if ($peerassessment->ratingscale == 0) {
         peerassessment_grade_item_update($peerassessment);
-    } else if ($grades = peerassessment_get_user_grades($peerassessment, $userid)) {
-        peerassessment_grade_item_update($peerassessment, $grades);
-    } else if ($userid && $nullifnone) {
-        $grade = new stdClass();
-        $grade->userid = $userid;
-        $grade->rawgrade = null;
-        peerassessment_grade_item_update($peerassessment, $grade);
-    } else {
-        peerassessment_grade_item_update($peerassessment);
+        return true;
     }
+
+    $results = peerassessment_get_results($peerassessment, (int) $userid);
+    $grades = peerassessment_grades_from_results($results);
+    $criteriongrades = peerassessment_criterion_grades_from_results($peerassessment, $results);
+
+    if ($userid && $nullifnone && !isset($results[$userid])) {
+        $grades = (object) ['userid' => $userid, 'rawgrade' => null];
+        foreach (criteria::get_for_activity($peerassessment->id) as $criterion) {
+            $criteriongrades[$criterion->itemnumber] = (object) ['userid' => $userid, 'rawgrade' => null];
+        }
+    }
+    peerassessment_grade_item_update($peerassessment, $grades ?: null, $criteriongrades);
     return true;
 }
 
 /**
- * Generate a "grade" for student.
- * @param unknown $peerassessment
- * @param unknown $userid
+ * Work out students' results: their Overall result and each Criterion result.
+ *
+ * A result is the mean Rating received from current members of the student's Group, with Self-ratings
+ * counted unless the activity excludes them (see CONTEXT.md). A student in more than one Group gets
+ * the mean of their per-Group results; GitHub #9 makes that a Setup issue.
+ *
+ * @param stdClass $peerassessment Activity record.
+ * @param int $userid Specific user only, 0 means all enrolled users.
+ * @return array [userid => (object) ['overall' => float, 'groups' => int, 'criteria' => [criterionid => float]]]
+ *     Students with no Ratings are absent.
+ */
+function peerassessment_get_results(stdClass $peerassessment, int $userid = 0): array {
+    $cm = get_coursemodule_from_instance('peerassessment', $peerassessment->id, 0, false, MUST_EXIST);
+    $context = module::instance($cm->id);
+    $includeself = (bool) ($peerassessment->selfratingcounts ?? 1);
+    $criterionids = array_keys(criteria::get_for_activity($peerassessment->id));
+    $userids = $userid ? [$userid] : array_keys(get_enrolled_users($context, '', 0, 'u.id'));
+
+    $instances = [];
+    $results = [];
+    foreach ($userids as $uid) {
+        $overall = [];
+        $bycriterion = [];
+        foreach (array_keys(groups_get_activity_allowed_groups($cm, $uid)) as $groupid) {
+            $instances[$groupid] = $instances[$groupid] ?? new peerassessment($peerassessment, $groupid);
+            $painstance = $instances[$groupid];
+            $average = $painstance->get_student_average_rating_received($uid, $includeself);
+            if ($average === null) {
+                continue;
+            }
+            $overall[] = (float) $average;
+            foreach ($criterionids as $criterionid) {
+                $criterionaverage = $painstance->get_student_average_rating_received($uid, $includeself, $criterionid);
+                if ($criterionaverage !== null) {
+                    $bycriterion[$criterionid][] = (float) $criterionaverage;
+                }
+            }
+        }
+        if (empty($overall)) {
+            continue;
+        }
+        $results[$uid] = (object) [
+            'overall' => array_sum($overall) / count($overall),
+            'groups' => count($overall),
+            'criteria' => array_map(fn($values) => array_sum($values) / count($values), $bycriterion),
+        ];
+    }
+    return $results;
+}
+
+/**
+ * Overall result grades (item 0) from results.
+ *
+ * @param array $results As returned by {@see peerassessment_get_results()}.
+ * @return array [userid => grade object]
+ */
+function peerassessment_grades_from_results(array $results): array {
+    $grades = [];
+    foreach ($results as $uid => $result) {
+        $grades[$uid] = (object) [
+            'userid' => $uid,
+            'rawgrade' => $result->overall,
+            'feedback' => "Average rating received {$result->overall} over {$result->groups} group",
+            'feedbackformat' => FORMAT_PLAIN,
+            'timecreated' => time(),
+        ];
+    }
+    return $grades;
+}
+
+/**
+ * Criterion result grades from results, keyed by each Criterion's grade itemnumber.
+ *
+ * @param stdClass $peerassessment
+ * @param array $results As returned by {@see peerassessment_get_results()}.
+ * @return array [itemnumber => [userid => grade object]]
+ */
+function peerassessment_criterion_grades_from_results(stdClass $peerassessment, array $results): array {
+    $grades = [];
+    foreach (criteria::get_for_activity($peerassessment->id) as $criterionid => $criterion) {
+        foreach ($results as $uid => $result) {
+            if (isset($result->criteria[$criterionid])) {
+                $grades[$criterion->itemnumber][$uid] = (object) [
+                    'userid' => $uid,
+                    'rawgrade' => $result->criteria[$criterionid],
+                ];
+            }
+        }
+    }
+    return $grades;
+}
+
+/**
+ * Generate the Overall result grades for students.
+ *
+ * @param stdClass $peerassessment
+ * @param int $userid Specific user only, 0 means all.
+ * @return array|false [userid => grade object], or false with no activity.
  * @package mod_peerassessment
  */
 function peerassessment_get_user_grades($peerassessment, $userid) {
     if (is_null($peerassessment)) {
         return false;
     }
-    $cm = get_coursemodule_from_instance("peerassessment", $peerassessment->id);
-    $context = module::instance($cm->id);
-    if ($userid == 0) {
-        $users = get_enrolled_users($context);
-        $grades = [];
-        foreach (array_keys($users) as $uid) {
-            $total = 0;
-            $numgroups = 0;
-            $groups = groups_get_activity_allowed_groups($cm, $uid);
-            foreach (array_keys($groups) as $groupid) {
-                $painstance = new peerassessment($peerassessment, $groupid);
-                $rating = $painstance->get_student_average_rating_received($uid, (bool) ($peerassessment->selfratingcounts ?? 1));
-
-                if (!is_null($rating)) {
-                    $total += $rating;
-                    $numgroups++;
-                }
-
-                if ($numgroups > 0) {
-                    $avg = $total / $numgroups;
-                    $grade = new stdClass();
-                    $grade->userid = $uid;
-                    $grade->timecreated = time();
-                    if ($total > 0) {
-                        $grade->feedback = "Average rating received {$avg} over {$numgroups} group ({$total}/{$numgroups})";
-                    } else {
-                        $grade->feedback = '';
-                    }
-                    $grade->feedbackformat = "";
-                    $grade->rawgrade = $avg;
-                    $grades[$uid] = $grade;
-                }
-            }
-        }
-
-        return $grades;
-    } else {
-        $total = 0;
-        $numgroups = 0;
-        $groups = groups_get_activity_allowed_groups($cm);
-        foreach (array_keys($groups) as $groupid) {
-            $painstance = new peerassessment($peerassessment, $groupid);
-            $rating = $painstance->get_student_average_rating_received($userid, (bool) ($peerassessment->selfratingcounts ?? 1));
-            if (!is_null($rating)) {
-                $total += $rating;
-                $numgroups++;
-            }
-        }
-        if ($numgroups > 0) {
-            $avg = $total / $numgroups;
-            $grade = new stdClass();
-            $grade->userid = $userid;
-            $grade->timecreated = time();
-            if ($total > 0) {
-                $grade->feedback = "Average rating received {$avg} over {$numgroups} group ({$total}/{$numgroups})";
-            } else {
-                $grade->feedback = '';
-            }
-            $grade->feedbackformat = "";
-            $grade->rawgrade = $avg;
-            return [$userid => $grade];
-        }
-    }
+    return peerassessment_grades_from_results(peerassessment_get_results($peerassessment, (int) $userid));
 }
 
 /**
- * Create grade item for given peer assessment
- * @param unknown $data
- * @param unknown $grades
- * @return int 0 if ok, error code otherwise.
+ * Create, update or reset the activity's grade items (GitHub #7, docs/adr/0001).
+ *
+ * Item 0 holds the Overall result and is named after the activity. With several Criteria, each
+ * Criterion also has an item, numbered by the Criterion's itemnumber and named "Activity: Criterion".
+ * All items use the activity's Rating scale. Criterion items no longer needed (a Criterion was
+ * removed, or only one is left) are deleted. A new criterion item starts in item 0's grade category;
+ * after that, teachers can move it wherever they like.
+ *
+ * @param stdClass $data Activity record (with cmidnumber when available).
+ * @param array|stdClass|string|null $grades Overall result grades, or 'reset' to reset every item.
+ * @param array $criteriongrades Criterion grades as [itemnumber => grades].
+ * @return int 0 if ok, error code otherwise (for item 0).
  * @package mod_peerassessment
  */
-function peerassessment_grade_item_update($data, $grades = null) {
+function peerassessment_grade_item_update($data, $grades = null, array $criteriongrades = []) {
     global $CFG;
     if (!function_exists('grade_update')) {
         require_once("{$CFG->libdir}/gradelib.php");
     }
-    // Based on the data module implementation..
-    $params = ['itemname' => $data->name, 'idnumber' => $data->cmidnumber];
-    if ($data->ratingscale == 0) {
-        // No grading. NB. This can *never* happen!
-        $params['gradetype'] = GRADE_TYPE_NONE;
-    } else if ($data->ratingscale > 0) {
-        // Grade Type value.
-        $params['gradetype'] = GRADE_TYPE_VALUE;
-        $params['grademax']  = $data->ratingscale;
-        $params['grademin']  = 0;
-    } else if ($data->ratingscale < 0) {
-        // Grade type scale.
-        $params['gradetype'] = GRADE_TYPE_SCALE;
-        $params['scaleid']   = -$data->ratingscale;
-    }
-    if ($grades === 'reset') {
-        $params['reset'] = true;
+    $reset = ($grades === 'reset');
+    if ($reset) {
         $grades = null;
     }
-    return grade_update('mod/peerassessment', $data->course, 'mod', 'peerassessment', $data->id, 0, $grades, $params);
+
+    // Settings shared by every item: they all use the activity's Rating scale.
+    $common = [];
+    if ($data->ratingscale == 0) {
+        // No grading. NB. This can *never* happen!
+        $common['gradetype'] = GRADE_TYPE_NONE;
+    } else if ($data->ratingscale > 0) {
+        $common['gradetype'] = GRADE_TYPE_VALUE;
+        $common['grademax'] = $data->ratingscale;
+        $common['grademin'] = 0;
+    } else {
+        $common['gradetype'] = GRADE_TYPE_SCALE;
+        $common['scaleid'] = -$data->ratingscale;
+    }
+    if ($reset) {
+        $common['reset'] = true;
+    }
+
+    $params = $common + ['itemname' => $data->name];
+    if (isset($data->cmidnumber)) {
+        $params['idnumber'] = $data->cmidnumber;
+    }
+    $result = grade_update('mod/peerassessment', $data->course, 'mod', 'peerassessment', $data->id, 0, $grades, $params);
+
+    if (empty($data->id)) {
+        return $result;
+    }
+
+    // Criterion items, only when there is more than one Criterion.
+    $criteria = criteria::get_for_activity($data->id);
+    $wanted = [];
+    if (count($criteria) > 1) {
+        foreach ($criteria as $criterion) {
+            $wanted[(int) $criterion->itemnumber] = $criterion;
+        }
+    }
+
+    $existing = [];
+    $items = grade_item::fetch_all([
+        'itemtype' => 'mod',
+        'itemmodule' => 'peerassessment',
+        'iteminstance' => $data->id,
+        'courseid' => $data->course,
+    ]) ?: [];
+    $overallitem = null;
+    foreach ($items as $item) {
+        $itemnumber = (int) $item->itemnumber;
+        if ($itemnumber === 0) {
+            $overallitem = $item;
+        } else if ($itemnumber < criteria::MAX_ITEMNUMBER + 1) {
+            $existing[$itemnumber] = $item;
+        }
+    }
+
+    $source = 'mod/peerassessment';
+    foreach (array_keys(array_diff_key($existing, $wanted)) as $itemnumber) {
+        grade_update($source, $data->course, 'mod', 'peerassessment', $data->id, $itemnumber, null, ['deleted' => true]);
+    }
+
+    foreach ($wanted as $itemnumber => $criterion) {
+        $names = ['activity' => $data->name, 'criterion' => $criterion->name];
+        $itemparams = $common + ['itemname' => get_string('criteriongradeitemname', 'peerassessment', $names)];
+        $itemgrades = $criteriongrades[$itemnumber] ?? null;
+        grade_update($source, $data->course, 'mod', 'peerassessment', $data->id, $itemnumber, $itemgrades, $itemparams);
+
+        if (!isset($existing[$itemnumber]) && $overallitem) {
+            $newitem = grade_item::fetch(['itemtype' => 'mod', 'itemmodule' => 'peerassessment',
+                'iteminstance' => $data->id, 'itemnumber' => $itemnumber, 'courseid' => $data->course]);
+            if ($newitem && $newitem->categoryid != $overallitem->categoryid) {
+                $newitem->set_parent($overallitem->categoryid);
+            }
+        }
+    }
+    return $result;
 }
 
 /**
