@@ -14,6 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+$string['addcriterion'] = 'Add another criterion';
+$string['criteria'] = 'Criteria';
+$string['criteria_error_itemnumbers'] = 'This activity has used up the grade items available for criteria.';
+$string['criteria_error_nameduplicate'] = 'Each criterion needs a different name.';
+$string['criteria_error_namerequired'] = 'Every criterion needs a name.';
+$string['criteria_error_none'] = 'Add at least one criterion.';
+$string['criteria_error_toomany'] = 'An activity can have at most {$a} criteria.';
+$string['criteria_help'] = 'Criteria are the aspects of each student\'s contribution that group members rate, for example "Contribution" or "Communication". Every criterion has a name and may have a description that tells students what to consider. All criteria use the same scale or points, chosen under "Grading Scale/Points".';
+$string['criteriondelete'] = 'Delete criterion {no}';
+$string['criteriondescription'] = 'Criterion {no} description';
+$string['criterionname'] = 'Criterion {no} name';
+$string['criterionposition'] = 'Criterion {no} position';
 $string['modulename'] = 'Group Peer Assessment';
 $string['modulenameplural'] = 'Group Peer Assessments';
 

@@ -19,6 +19,7 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         $paths = [];
         $userinfo = $this->get_setting_value('userinfo');
         $paths[] = new restore_path_element('peerassessment', '/activity/peerassessment');
+        $paths[] = new restore_path_element('peerassessment_criterion', '/activity/peerassessment/criteria/criterion');
         if ($userinfo) {
             $paths[] = new restore_path_element('peerassessment_rating', '/activity/peerassessment/ratings/rating');
             $paths[] = new restore_path_element('peerassessment_comment', '/activity/peerassessment/comments/comment');
@@ -49,6 +50,22 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
 
         $newitemid = $DB->insert_record('peerassessment', $data);
         $this->apply_activity_instance($newitemid);
+    }
+
+    /**
+     * Restore a Criterion, keeping its grade itemnumber.
+     *
+     * @param array $data
+     * @return void
+     */
+    protected function process_peerassessment_criterion($data) {
+        global $DB;
+
+        $data = (object)$data;
+        $oldid = $data->id;
+        $data->peerassessment = $this->get_new_parentid('peerassessment');
+        $newitemid = $DB->insert_record('peerassessment_criteria', $data);
+        $this->set_mapping('peerassessment_criterion', $oldid, $newitemid);
     }
 
     protected function process_peerassessment_rating($data) {
@@ -86,5 +103,17 @@ class restore_peerassessment_activity_structure_step extends restore_activity_st
         $this->set_mapping('peerassessment_rating', $oldid, $newitemid);
     }
     protected function after_execute() {
+        global $DB;
+
+        // Backups made before Criteria existed (GitHub #5) restore with the default Criterion.
+        $paid = $this->get_new_parentid('peerassessment');
+        $pa = $DB->get_record('peerassessment', ['id' => $paid], 'id, name, lastcriterionitemnumber', MUST_EXIST);
+        \mod_peerassessment\criteria::ensure_default($pa);
+
+        // Make sure new Criteria never reuse a restored Criterion's itemnumber.
+        $maxitemnumber = (int) $DB->get_field('peerassessment_criteria', 'MAX(itemnumber)', ['peerassessment' => $paid]);
+        if ($maxitemnumber > $pa->lastcriterionitemnumber) {
+            $DB->set_field('peerassessment', 'lastcriterionitemnumber', $maxitemnumber, ['id' => $paid]);
+        }
     }
 }

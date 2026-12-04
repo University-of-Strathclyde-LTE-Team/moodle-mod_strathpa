@@ -101,5 +101,39 @@ function xmldb_peerassessment_upgrade($oldversion = 0) {
         mod_peerassessment_upgrade_to_2016092305();
         upgrade_mod_savepoint(true, 2016092305, 'peerassessment');
     }
+
+    if ($oldversion < 2026120400) {
+        // Multiple criteria (GitHub #4, #5): highest criterion grade itemnumber allocated per activity.
+        $table = new xmldb_table('peerassessment');
+        $after = 'completionrating';
+        $field = new xmldb_field('lastcriterionitemnumber', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', $after);
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Define table peerassessment_criteria to be created.
+        $table = new xmldb_table('peerassessment_criteria');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('peerassessment', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('name', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('description', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('descriptionformat', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '1');
+        $table->add_field('itemnumber', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('sortorder', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('peerassessment', XMLDB_KEY_FOREIGN, ['peerassessment'], 'peerassessment', ['id']);
+        $table->add_index('pa_itemnumber', XMLDB_INDEX_UNIQUE, ['peerassessment', 'itemnumber']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        // Give every existing activity one Criterion named after the activity.
+        require_once("{$CFG->dirroot}/mod/peerassessment/db/upgradelib.php");
+        mod_peerassessment_upgrade_create_default_criteria();
+
+        upgrade_mod_savepoint(true, 2026120400, 'peerassessment');
+    }
     return $result;
 }

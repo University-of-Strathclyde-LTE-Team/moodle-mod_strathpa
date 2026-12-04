@@ -30,6 +30,18 @@ class backup_peerassessment_activity_structure_step extends backup_activity_stru
                 'timemodified', 'frequency', 'ratingscale',
                 'completionrating',
                 'grade',
+                'lastcriterionitemnumber',
+        ]);
+
+        $criteria = new backup_nested_element('criteria');
+        $criterion = new backup_nested_element('criterion', ['id'], [
+                'name',
+                'description',
+                'descriptionformat',
+                'itemnumber',
+                'sortorder',
+                'timecreated',
+                'timemodified',
         ]);
 
         $ratings = new backup_nested_element('ratings');
@@ -50,6 +62,8 @@ class backup_peerassessment_activity_structure_step extends backup_activity_stru
             'studentcomment',
         ]);
         // Build the tree
+        $pa->add_child($criteria);
+        $criteria->add_child($criterion);
         $pa->add_child($ratings);
         $ratings->add_child($rating);
         $pa->add_child($comments);    // TODO Comments should really belong to Ratings, but we haven't changed that in the code yet.
@@ -57,6 +71,8 @@ class backup_peerassessment_activity_structure_step extends backup_activity_stru
 
         // Define sources
         $pa->set_source_table('peerassessment', ['id' => backup::VAR_ACTIVITYID]);
+        // Criteria are activity configuration, so they are backed up with or without user data.
+        $criterion->set_source_table('peerassessment_criteria', ['peerassessment' => backup::VAR_PARENTID], 'sortorder ASC');
         // $pa->annotate_ids('scale', 'pagrade');
         if ($userinfo) {
             $rating->set_source_table('peerassessment_ratings', ['peerassessment' => backup::VAR_PARENTID]);

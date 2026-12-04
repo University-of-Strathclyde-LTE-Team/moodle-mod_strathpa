@@ -17,6 +17,7 @@
 use core\context;
 use core\context\course;
 use core\context\module;
+use mod_peerassessment\criteria;
 use mod_peerassessment\peerassessment;
 
 defined('MOODLE_INTERNAL') || die();
@@ -73,6 +74,7 @@ function peerassessment_add_instance($data, $mform) {
         return false;
     }
     $data->id = $returnid;
+    peerassessment_save_criteria($data, true);
     peerassessment_grade_item_update($data);
     return $returnid;
 }
@@ -89,8 +91,35 @@ function peerassessment_update_instance($data, $mform) {
     if (!$returnid = $DB->update_record('peerassessment', $data)) {
         return false;
     }
+    peerassessment_save_criteria($data, false);
     peerassessment_grade_item_update($data);
     return $returnid;
+}
+
+/**
+ * Save an activity's Criteria from instance data.
+ *
+ * Criteria come from the settings form fields, or from a 'criteria' list of names (e.g. from the test
+ * data generator). A new activity given no Criteria gets one named after the activity.
+ *
+ * @param stdClass $data Instance data, with id and name.
+ * @param bool $isnew Whether the activity has just been created.
+ * @return void
+ */
+function peerassessment_save_criteria(stdClass $data, bool $isnew): void {
+    if (isset($data->{criteria::FIELD_NAME})) {
+        criteria::save($data->id, criteria::from_form_data($data));
+    } else if (!empty($data->criteria) && is_array($data->criteria)) {
+        $list = [];
+        foreach ($data->criteria as $criterion) {
+            $criterion = is_object($criterion) ? $criterion : (object) (is_array($criterion) ? $criterion : ['name' => $criterion]);
+            $criterion->id = $criterion->id ?? 0;
+            $list[] = $criterion;
+        }
+        criteria::save($data->id, $list);
+    } else if ($isnew) {
+        criteria::ensure_default($data);
+    }
 }
 
 /**
@@ -110,6 +139,7 @@ function peerassessment_delete_instance($id) {
     if (! $DB->delete_records('peerassessment_ratings', ['peerassessment' => $data->id])) {
         $result = false;
     }
+    criteria::delete_for_activity($data->id);
 
     if ($events = $DB->get_records_select('event', "modulename = 'peerassessment' and instance = '{$data->id}'")) {
         $coursecontext = course::instance($cm->course);

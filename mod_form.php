@@ -21,6 +21,8 @@ MoodleQuickForm::registerElementType(
     $CFG->dirroot . '/mod/peerassessment/classes/output/pagrade.php',
     '\mod_peerassessment\output\pagrade');
 
+use mod_peerassessment\criteria;
+
 class mod_peerassessment_mod_form extends moodleform_mod {
     public function definition() {
         global $CFG, $COURSE;
@@ -49,6 +51,8 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $mform->addElement('pagrade', 'ratingscale', get_string('ratingscale', 'peerassessment'), $ratingscaleoptions);
         // $mform->disabledIf('ratingscale', 'assessed', 'eq', 0);
         // $mform->setDefault('ratingscale', $CFG->gradepointdefault);
+
+        $this->add_criteria_elements();
 
         $mform->addElement('header', 'availability', get_string('availability', 'assign'));
         $mform->setExpanded('availability', true);
@@ -108,6 +112,90 @@ class mod_peerassessment_mod_form extends moodleform_mod {
         $mform->setDefault('groupmode', 1); // AKA SEPARATEGROUPS
         $this->apply_admin_defaults();
         $this->add_action_buttons();
+    }
+
+    /**
+     * Add the repeating Criteria section (GitHub #5).
+     *
+     * @return void
+     */
+    protected function add_criteria_elements(): void {
+        $mform = $this->_form;
+
+        $mform->addElement('header', 'criteriaheader', get_string('criteria', 'peerassessment'));
+        $mform->setExpanded('criteriaheader');
+        $mform->addHelpButton('criteriaheader', 'criteria', 'peerassessment');
+
+        // Rows to start with: the existing Criteria, or one empty row for a new activity.
+        $existing = 1;
+        if (!empty($this->_instance)) {
+            $existing = max(1, count(criteria::get_for_activity($this->_instance)));
+        }
+        // Position choices must cover every row shown, including one being added in this request
+        // (repeat_elements() works out the same count itself).
+        $rows = optional_param(criteria::FIELD_REPEATS, $existing, PARAM_INT);
+        if (optional_param(criteria::FIELD_ADD, '', PARAM_TEXT) !== '') {
+            $rows++;
+        }
+        $rows = max(1, $rows);
+        $positions = array_combine(range(1, $rows), range(1, $rows));
+
+        $namelabel = get_string('criterionname', 'peerassessment');
+        $descriptionlabel = get_string('criteriondescription', 'peerassessment');
+        $positionlabel = get_string('criterionposition', 'peerassessment');
+        $deletelabel = get_string('criteriondelete', 'peerassessment');
+        $nameattributes = ['size' => 48, 'maxlength' => criteria::MAX_NAME_LENGTH];
+        $elements = [
+            $mform->createElement('hidden', criteria::FIELD_ID, 0),
+            $mform->createElement('text', criteria::FIELD_NAME, $namelabel, $nameattributes),
+            $mform->createElement('editor', criteria::FIELD_DESCRIPTION, $descriptionlabel, ['rows' => 4], ['maxfiles' => 0]),
+            $mform->createElement('select', criteria::FIELD_POSITION, $positionlabel, $positions),
+            $mform->createElement('submit', criteria::FIELD_DELETE, $deletelabel, [], false),
+        ];
+        $options = [
+            criteria::FIELD_ID => ['type' => PARAM_INT],
+            criteria::FIELD_NAME => ['type' => PARAM_TEXT],
+            criteria::FIELD_DESCRIPTION => ['type' => PARAM_RAW],
+            criteria::FIELD_POSITION => ['type' => PARAM_INT, 'default' => '{no}'],
+        ];
+        $this->repeat_elements(
+            $elements,
+            $existing,
+            $options,
+            criteria::FIELD_REPEATS,
+            criteria::FIELD_ADD,
+            1,
+            get_string('addcriterion', 'peerassessment'),
+            true,
+            criteria::FIELD_DELETE
+        );
+    }
+
+    /**
+     * Load the activity's Criteria into the form.
+     *
+     * @param array $defaultvalues
+     * @return void
+     */
+    public function data_preprocessing(&$defaultvalues) {
+        parent::data_preprocessing($defaultvalues);
+        if (!empty($this->_instance)) {
+            $criteria = criteria::get_for_activity($this->_instance);
+            $defaultvalues = array_merge($defaultvalues, criteria::to_form_data($criteria));
+        }
+    }
+
+    /**
+     * Validate the settings, including the Criteria.
+     *
+     * @param array $data
+     * @param array $files
+     * @return array Errors keyed by element name.
+     */
+    public function validation($data, $files) {
+        $errors = parent::validation($data, $files);
+        $errors = array_merge($errors, criteria::validate(criteria::from_form_data((object) $data)));
+        return $errors;
     }
 
     function add_completion_rules() {
