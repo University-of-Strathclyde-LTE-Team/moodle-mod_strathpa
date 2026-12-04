@@ -16,7 +16,11 @@
 
 namespace mod_peerassessment;
 
+use core\context;
 use core_text;
+use mod_peerassessment\event\criterion_created;
+use mod_peerassessment\event\criterion_deleted;
+use mod_peerassessment\event\criterion_updated;
 use moodle_exception;
 use stdClass;
 
@@ -65,6 +69,21 @@ class criteria {
     /** @var string Form field: "Add another criterion" button. */
     public const FIELD_ADD = 'criteria_add';
 
+    /** @var string Form field: "Unlock criteria" button. */
+    public const FIELD_UNLOCK = 'unlockcriteria';
+
+    /** @var string Form field: hidden flag set once the criteria are unlocked in this form session. */
+    public const FIELD_UNLOCKED = 'criteriaunlocked';
+
+    /** @var string Form field: why the criteria were unlocked. */
+    public const FIELD_UNLOCK_REASON = 'criteriaunlockreason';
+
+    /** @var string Form field: confirmation that removing rated criteria deletes their ratings. */
+    public const FIELD_CONFIRM_REMOVAL = 'criteriaconfirmremoval';
+
+    /** @var string Capability needed to unlock criteria once ratings exist. */
+    public const CAPABILITY_UNLOCK = 'mod/peerassessment:unlockcriteria';
+
     /**
      * Get the Criteria of an activity, in order.
      *
@@ -104,18 +123,23 @@ class criteria {
      * Replace an activity's Criteria with the given ordered list.
      *
      * Criteria in the list with an id are updated, those without are created, and existing Criteria
-     * missing from the list are deleted. Sort order follows list order. New Criteria get a grade
-     * itemnumber that has never been used in this activity.
+     * missing from the list are deleted along with their Ratings. Sort order follows list order. New
+     * Criteria get a grade itemnumber that has never been used in this activity.
+     *
+     * When a context is given, every change is logged with before and after values (GitHub #8).
      *
      * @param int $peerassessmentid
      * @param stdClass[] $criteria Ordered list of objects with id (0 for new), name, description, descriptionformat.
+     * @param context|null $context Activity context to log events in; null to skip logging (upgrade, restore).
+     * @param string $reason Why the Criteria were unlocked, if they were.
      * @return void
      */
-    public static function save(int $peerassessmentid, array $criteria): void {
+    public static function save(int $peerassessmentid, array $criteria, ?context $context = null, string $reason = ''): void {
         global $DB;
 
         $existing = self::get_for_activity($peerassessmentid);
         $now = time();
+        $events = [];
         $transaction = $DB->start_delegated_transaction();
 
         $keep = [];
@@ -123,29 +147,144 @@ class criteria {
             $record = (object) [
                 'name' => trim($criterion->name),
                 'description' => $criterion->description ?? '',
-                'descriptionformat' => $criterion->descriptionformat ?? FORMAT_HTML,
+                'descriptionformat' => (int) ($criterion->descriptionformat ?? FORMAT_HTML),
                 'sortorder' => $sortorder,
                 'timemodified' => $now,
             ];
             if (!empty($criterion->id) && isset($existing[$criterion->id])) {
+                $before = $existing[$criterion->id];
+                $keep[$criterion->id] = true;
+                if (self::snapshot($before) == self::snapshot($record)) {
+                    continue;
+                }
                 $record->id = $criterion->id;
                 $DB->update_record(self::TABLE, $record);
-                $keep[$criterion->id] = true;
+                $events[] = [criterion_updated::class, $record->id, [
+                    'before' => self::snapshot($before),
+                    'after' => self::snapshot($record),
+                ]];
             } else {
                 $record->peerassessment = $peerassessmentid;
                 $record->itemnumber = self::allocate_itemnumber($peerassessmentid);
                 $record->timecreated = $now;
-                $DB->insert_record(self::TABLE, $record);
+                $record->id = $DB->insert_record(self::TABLE, $record);
+                $events[] = [criterion_created::class, $record->id, ['after' => self::snapshot($record, true)]];
             }
         }
 
-        foreach (array_keys($existing) as $id) {
-            if (!isset($keep[$id])) {
-                $DB->delete_records(self::TABLE, ['id' => $id]);
+        foreach ($existing as $id => $before) {
+            if (isset($keep[$id])) {
+                continue;
             }
+            $ratingsdeleted = $DB->count_records('peerassessment_ratings', ['criterion' => $id]);
+            $DB->delete_records('peerassessment_ratings', ['criterion' => $id]);
+            $DB->delete_records(self::TABLE, ['id' => $id]);
+            $events[] = [criterion_deleted::class, $id, [
+                'before' => self::snapshot($before, true),
+                'ratingsdeleted' => $ratingsdeleted,
+            ]];
         }
 
         $transaction->allow_commit();
+
+        if ($context === null) {
+            return;
+        }
+        foreach ($events as [$class, $objectid, $other]) {
+            $other['reason'] = $reason;
+            $class::create(['context' => $context, 'objectid' => $objectid, 'other' => $other])->trigger();
+        }
+    }
+
+    /**
+     * The audited fields of a Criterion.
+     *
+     * @param stdClass $criterion
+     * @param bool $withitemnumber Include the grade itemnumber.
+     * @return array
+     */
+    protected static function snapshot(stdClass $criterion, bool $withitemnumber = false): array {
+        $snapshot = [
+            'name' => (string) $criterion->name,
+            'description' => (string) ($criterion->description ?? ''),
+            'descriptionformat' => (int) ($criterion->descriptionformat ?? FORMAT_HTML),
+            'sortorder' => (int) $criterion->sortorder,
+        ];
+        if ($withitemnumber) {
+            $snapshot['itemnumber'] = (int) $criterion->itemnumber;
+        }
+        return $snapshot;
+    }
+
+    /**
+     * How many Ratings an activity has, per Criterion.
+     *
+     * @param int $peerassessmentid
+     * @return int[] Counts keyed by criterion id; Criteria without Ratings are absent.
+     */
+    public static function count_ratings(int $peerassessmentid): array {
+        global $DB;
+        $sql = "SELECT criterion, COUNT(1)
+                  FROM {peerassessment_ratings}
+                 WHERE peerassessment = ?
+              GROUP BY criterion";
+        return array_map('intval', $DB->get_records_sql_menu($sql, [$peerassessmentid]));
+    }
+
+    /**
+     * Whether the Criteria lock applies: any Rating exists in the activity (see CONTEXT.md).
+     *
+     * @param int $peerassessmentid
+     * @return bool
+     */
+    public static function is_locked(int $peerassessmentid): bool {
+        global $DB;
+        return $DB->record_exists('peerassessment_ratings', ['peerassessment' => $peerassessmentid]);
+    }
+
+    /**
+     * Check settings changes against the Criteria lock.
+     *
+     * While the lock applies the Rating scale can never change. Criteria changes are ignored unless
+     * the form was unlocked, in which case a reason is required and removing a rated Criterion must be
+     * confirmed.
+     *
+     * @param int $peerassessmentid
+     * @param int $currentratingscale The Rating scale stored for the activity.
+     * @param array $data Submitted settings form data.
+     * @return array Errors keyed by settings form element name.
+     */
+    public static function validate_locked_changes(int $peerassessmentid, int $currentratingscale, array $data): array {
+        $counts = self::count_ratings($peerassessmentid);
+        if (empty($counts)) {
+            return [];
+        }
+        $errors = [];
+        if (isset($data['ratingscale']) && (int) $data['ratingscale'] !== $currentratingscale) {
+            $errors['ratingscale'] = get_string('criteria_error_scalelocked', 'peerassessment');
+        }
+        if (empty($data[self::FIELD_UNLOCKED])) {
+            return $errors;
+        }
+
+        if (trim((string) ($data[self::FIELD_UNLOCK_REASON] ?? '')) === '') {
+            $errors[self::FIELD_UNLOCK_REASON] = get_string('criteria_error_reasonrequired', 'peerassessment');
+        }
+
+        $keptids = array_column(self::from_form_data((object) $data), 'id');
+        $removed = [];
+        $ratings = 0;
+        foreach (self::get_for_activity($peerassessmentid) as $id => $criterion) {
+            if (!in_array($id, $keptids) && !empty($counts[$id])) {
+                $removed[] = $criterion->name;
+                $ratings += $counts[$id];
+            }
+        }
+        if ($removed && empty($data[self::FIELD_CONFIRM_REMOVAL])) {
+            $a = ['count' => $ratings, 'names' => implode(', ', $removed)];
+            $errors[self::FIELD_CONFIRM_REMOVAL] = get_string('criteria_error_confirmremoval', 'peerassessment', $a);
+        }
+        return $errors;
     }
 
     /**
